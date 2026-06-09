@@ -1,0 +1,106 @@
+{{-- FAK tab --}}
+<div class="home-tiles home-tiles--four">
+    @foreach ($this->getFakTiles() as $tile)
+        <div class="home-tile">
+            <div class="home-tile__top">
+                <span class="home-tile__icon-wrap">
+                    <x-filament::icon :icon="$tile['icon']" class="home-tile__icon" />
+                </span>
+            </div>
+            <h3 class="home-tile__label">{{ $tile['label'] }}</h3>
+            <div class="home-tile__value">{{ $tile['value'] }}</div>
+            <p class="home-tile__sub">{{ $tile['sub'] }}</p>
+        </div>
+    @endforeach
+</div>
+
+@php
+    $upcoming = $this->getFakUpcomingAudits();
+    $recent = $this->getFakRecentAudits();
+@endphp
+
+<div class="home-panels">
+    <section class="home-panel">
+        <header class="home-panel__head">
+            <div>
+                <p class="home-panel__eyebrow">Next 90 days</p>
+                <h2 class="home-panel__title">Upcoming kit audits</h2>
+            </div>
+            <span class="home-panel__count">{{ $upcoming->count() }}</span>
+        </header>
+
+        @if ($upcoming->isEmpty())
+            <div class="home-panel__empty"><p>No kit audits due in the next 90 days.</p></div>
+        @else
+            <ul class="home-panel__list">
+                @foreach ($upcoming as $audit)
+                    <li>
+                        <a href="{{ $this->getFakAuditUrl($audit) }}" class="home-row" wire:navigate>
+                            <div class="home-row__main">
+                                <p class="home-row__title">{{ $audit->kitInstance?->kitType?->name ?? 'Kit' }}</p>
+                                <p class="home-row__meta">
+                                    @if ($audit->kitInstance?->customerLocation?->name)
+                                        <span>{{ $audit->kitInstance->customerLocation->name }}</span>
+                                    @endif
+                                </p>
+                            </div>
+                            <div class="home-row__side">
+                                @php
+                                    $daysLeft = $audit->next_audit_date ? now()->startOfDay()->diffInDays($audit->next_audit_date, false) : null;
+                                    $dateClass = match (true) {
+                                        $daysLeft === null => 'is-muted',
+                                        $daysLeft < 0 => 'is-overdue',
+                                        $daysLeft <= 14 => '',
+                                        default => 'is-muted',
+                                    };
+                                @endphp
+                                <span class="home-row__date {{ $dateClass }}">
+                                    {{ $audit->next_audit_date?->format('d M') ?? '—' }}
+                                </span>
+                            </div>
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+    </section>
+
+    <section class="home-panel">
+        <header class="home-panel__head">
+            <div>
+                <p class="home-panel__eyebrow">History</p>
+                <h2 class="home-panel__title">Recent kit audits</h2>
+            </div>
+            <span class="home-panel__count">{{ $recent->count() }}</span>
+        </header>
+
+        @if ($recent->isEmpty())
+            <div class="home-panel__empty"><p>No audits logged yet.</p></div>
+        @else
+            <ul class="home-panel__list">
+                @foreach ($recent as $audit)
+                    <li>
+                        <a href="{{ $this->getFakAuditUrl($audit) }}" class="home-row" wire:navigate>
+                            <div class="home-row__main">
+                                <p class="home-row__title">{{ $audit->kitInstance?->kitType?->name ?? 'Kit' }}</p>
+                                <p class="home-row__meta">
+                                    @if ($audit->kitInstance?->customerLocation?->name)
+                                        <span>{{ $audit->kitInstance->customerLocation->name }}</span>
+                                    @endif
+                                    @if ($audit->auditor?->name)
+                                        <span>· {{ $audit->auditor->name }}</span>
+                                    @endif
+                                </p>
+                            </div>
+                            <div class="home-row__side">
+                                <span class="home-row__date is-muted">
+                                    {{ $audit->audit_date?->format('d M Y') ?? '—' }}
+                                </span>
+                            </div>
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+    </section>
+</div>
