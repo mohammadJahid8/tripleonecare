@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\KitAudits\Pages;
 
+use App\Authorization\CanonicalRoles;
 use App\Filament\Resources\KitAudits\KitAuditResource;
 use App\Models\CustomerLocation;
 use App\Models\KitAudit;
@@ -14,6 +15,10 @@ class CreateKitAudit extends CreateRecord
 {
     protected static string $resource = KitAuditResource::class;
 
+    // Save the audit and its items atomically — a failed item write must not
+    // leave a half-saved audit behind (e.g. a missing column on the items table).
+    protected ?bool $hasDatabaseTransactions = true;
+
     /**
      * Pull inline kit_* fields out of the form, firstOrCreate the KitInstance,
      * then drop in the resulting kit_instance_id so the audit row persists.
@@ -25,6 +30,14 @@ class CreateKitAudit extends CreateRecord
      */
     protected function mutateFormDataBeforeCreate(array $data): array
     {
+        // The auditor is the logged-in user; only admins may attribute it to
+        // someone else (the selector is hidden for everyone else).
+        $isSiteAdmin = auth()->user()?->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::MANAGEMENT]) ?? false;
+
+        if (! $isSiteAdmin) {
+            $data['auditor_user_id'] = auth()->id();
+        }
+
         $kitTypeId = $data['kit_type_id'] ?? null;
         $locationId = $data['kit_customer_location_id'] ?? null;
 

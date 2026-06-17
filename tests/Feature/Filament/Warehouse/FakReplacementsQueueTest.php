@@ -38,22 +38,24 @@ class FakReplacementsQueueTest extends TestCase
 
         $pending = KitAuditItem::factory()->create([
             'kit_audit_id' => $audit->id,
-            'action' => 'requires_warehouse_replacement',
+            'warehouse_qty' => 5,
             'fulfilled_at' => null,
         ]);
         $alreadyFulfilled = KitAuditItem::factory()->create([
             'kit_audit_id' => $audit->id,
-            'action' => 'requires_warehouse_replacement',
+            'warehouse_qty' => 5,
             'fulfilled_at' => now(),
         ]);
         $okItem = KitAuditItem::factory()->create([
             'kit_audit_id' => $audit->id,
-            'action' => 'ok',
+            'qty_found' => 0,
+            'warehouse_qty' => 0,
             'fulfilled_at' => null,
         ]);
         $replacedOnSite = KitAuditItem::factory()->create([
             'kit_audit_id' => $audit->id,
-            'action' => 'replaced_on_site',
+            'qty_found' => 3,
+            'warehouse_qty' => 0,
             'fulfilled_at' => null,
         ]);
 
@@ -69,7 +71,7 @@ class FakReplacementsQueueTest extends TestCase
 
         $item = KitAuditItem::factory()->create([
             'kit_audit_id' => $audit->id,
-            'action' => 'requires_warehouse_replacement',
+            'warehouse_qty' => 5,
             'fulfilled_at' => null,
         ]);
 

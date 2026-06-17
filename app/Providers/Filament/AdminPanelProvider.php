@@ -79,6 +79,7 @@ class AdminPanelProvider extends PanelProvider
             ->discoverClusters(in: app_path('Filament/Clusters'), for: 'App\Filament\Clusters')
             ->navigationGroups([
                 'Sales',
+                'Onsite Services',
                 'Training',
                 'HR',
                 'Warehouse',

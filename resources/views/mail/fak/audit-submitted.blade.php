@@ -13,10 +13,10 @@ A first aid kit audit has been submitted at **{{ $instance?->customerLocation?->
 **{{ $warehouseItems->count() }}** item(s) require warehouse replacement:
 
 <x-mail::table>
-| Item | Required | Found |
-|:-----|:--------:|:-----:|
+| Item | Required | Order | To order |
+|:-----|:--------:|:---------:|:--------:|
 @foreach ($warehouseItems as $item)
-| {{ $item->item_name }} | {{ $item->required_qty }} | {{ $item->qty_found }} |
+| {{ $item->item_name }} | {{ $item->required_qty }} | {{ $item->qty_found }} | {{ $item->warehouse_qty }} |
 @endforeach
 </x-mail::table>
 

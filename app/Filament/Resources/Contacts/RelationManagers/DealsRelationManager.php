@@ -59,7 +59,7 @@ class DealsRelationManager extends RelationManager
                     Select::make('owner_id')
                         ->label('Owner')
                         ->options(fn () => User::query()
-                            ->whereHas('roles', fn (Builder $q) => $q->where('name', CanonicalRoles::OFFICE_ADMIN))
+                            ->whereHas('roles', fn (Builder $q) => $q->where('name', CanonicalRoles::NSO_ADMIN))
                             ->orderBy('name')
                             ->pluck('name', 'id')
                             ->all())

@@ -94,11 +94,20 @@ class FormsPermissionSeeder extends Seeder
             'Create:Schedule', 'Update:Schedule', 'Delete:Schedule', 'DeleteAny:Schedule',
         ];
 
+        // Audit log is read-only and restricted to super admin + management.
+        $auditPerms = ['ViewAny:Audit', 'View:Audit'];
+
+        // NOTE: Timesheet permissions are intentionally NOT granted here. Timesheet
+        // access is assigned per role by the admin in the Roles editor, so the seeder
+        // must not impose (or re-impose) a default. The permissions themselves are
+        // created in ShieldSeeder so they still appear in the editor.
+
         $allPerms = array_unique(array_merge(
             $formsPerms, $formsManagerExtras,
             $crmViewPerms, $crmManagerExtras,
             $ticketPerms, $ticketManagerExtras,
             $schedulePerms, $scheduleManagerExtras,
+            $auditPerms,
         ));
 
         foreach ($allPerms as $name) {
@@ -115,47 +124,55 @@ class FormsPermissionSeeder extends Seeder
 
         // Forms: all staff submit; managers (National/Regional) approve+delete.
         foreach ([
-            CanonicalRoles::NATIONAL_MANAGEMENT,
-            CanonicalRoles::REGIONAL_MANAGEMENT,
-            CanonicalRoles::OFFICE_ADMIN,
+            CanonicalRoles::MANAGEMENT,
+            CanonicalRoles::MANAGEMENT,
+            CanonicalRoles::NSO_ADMIN,
             CanonicalRoles::TRAINER,
-            CanonicalRoles::EMPLOYEE,
+            CanonicalRoles::TRAINER,
         ] as $role) {
             $grantTo($role, $formsPerms);
         }
-        $grantTo(CanonicalRoles::NATIONAL_MANAGEMENT, $formsManagerExtras);
-        $grantTo(CanonicalRoles::REGIONAL_MANAGEMENT, $formsManagerExtras);
+        $grantTo(CanonicalRoles::MANAGEMENT, $formsManagerExtras);
+        $grantTo(CanonicalRoles::MANAGEMENT, $formsManagerExtras);
 
         // CRM: Office Admin participates; Management has full CRUD.
-        $grantTo(CanonicalRoles::OFFICE_ADMIN, $crmViewPerms);
-        $grantTo(CanonicalRoles::REGIONAL_MANAGEMENT, array_merge($crmViewPerms, $crmManagerExtras));
-        $grantTo(CanonicalRoles::NATIONAL_MANAGEMENT, array_merge($crmViewPerms, $crmManagerExtras));
+        $grantTo(CanonicalRoles::NSO_ADMIN, $crmViewPerms);
+        $grantTo(CanonicalRoles::MANAGEMENT, array_merge($crmViewPerms, $crmManagerExtras));
+        $grantTo(CanonicalRoles::MANAGEMENT, array_merge($crmViewPerms, $crmManagerExtras));
 
         // Tickets: all staff use; Management has CRUD on categories + delete tickets.
         foreach ([
-            CanonicalRoles::NATIONAL_MANAGEMENT,
-            CanonicalRoles::REGIONAL_MANAGEMENT,
-            CanonicalRoles::OFFICE_ADMIN,
+            CanonicalRoles::MANAGEMENT,
+            CanonicalRoles::MANAGEMENT,
+            CanonicalRoles::NSO_ADMIN,
             CanonicalRoles::TRAINER,
-            CanonicalRoles::EMPLOYEE,
+            CanonicalRoles::TRAINER,
         ] as $role) {
             $grantTo($role, $ticketPerms);
         }
-        $grantTo(CanonicalRoles::NATIONAL_MANAGEMENT, $ticketManagerExtras);
-        $grantTo(CanonicalRoles::REGIONAL_MANAGEMENT, $ticketManagerExtras);
+        $grantTo(CanonicalRoles::MANAGEMENT, $ticketManagerExtras);
+        $grantTo(CanonicalRoles::MANAGEMENT, $ticketManagerExtras);
 
         // Schedule: all staff view; Management+Trainer manage as appropriate.
         foreach ([
-            CanonicalRoles::NATIONAL_MANAGEMENT,
-            CanonicalRoles::REGIONAL_MANAGEMENT,
-            CanonicalRoles::OFFICE_ADMIN,
+            CanonicalRoles::MANAGEMENT,
+            CanonicalRoles::MANAGEMENT,
+            CanonicalRoles::NSO_ADMIN,
             CanonicalRoles::TRAINER,
-            CanonicalRoles::EMPLOYEE,
+            CanonicalRoles::TRAINER,
         ] as $role) {
             $grantTo($role, $schedulePerms);
         }
-        $grantTo(CanonicalRoles::NATIONAL_MANAGEMENT, $scheduleManagerExtras);
-        $grantTo(CanonicalRoles::REGIONAL_MANAGEMENT, $scheduleManagerExtras);
+        $grantTo(CanonicalRoles::MANAGEMENT, $scheduleManagerExtras);
+        $grantTo(CanonicalRoles::MANAGEMENT, $scheduleManagerExtras);
+
+        // Audit log: read-only access for management (super admin already has all).
+        $grantTo(CanonicalRoles::MANAGEMENT, $auditPerms);
+
+        // New roles in the 7-role model: scoped resource access.
+        $grantTo(CanonicalRoles::WAREHOUSE, array_merge($formsPerms, $schedulePerms));
+        $grantTo(CanonicalRoles::NSO_ACCOUNTS, array_merge($formsPerms, $schedulePerms));
+        $grantTo(CanonicalRoles::SALES, array_merge($crmViewPerms, $ticketPerms, $schedulePerms));
 
         $this->command?->info('Resource permissions seeded for canonical roles.');
     }

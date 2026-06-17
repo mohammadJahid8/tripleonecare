@@ -12,6 +12,17 @@ A new AED audit has been submitted:
 - **Next audit due:** {{ $audit->next_audit_date?->format('d M Y') ?? '—' }}
 - **Auditor:** {{ $audit->auditor?->name ?? '—' }}
 
+@php($needsReplacement = $needsReplacement ?? [])
+@if (count($needsReplacement) > 0)
+## ⚠ Needs replacement (expired or within 30 days)
+
+@foreach ($needsReplacement as $item)
+- **{{ $item['label'] }}**@if (! empty($item['serial'])) — lot/serial {{ $item['serial'] }}@endif @if ($item['expiry']) — expires {{ $item['expiry']->format('d M Y') }}@endif
+@endforeach
+
+These have been added to the AED consumables replacement queue.
+@endif
+
 The full audit report is attached as a PDF.
 
 Thanks,<br>

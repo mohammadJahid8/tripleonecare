@@ -82,7 +82,7 @@ class Ticket extends Model implements AuditableContract
 
     public function scopeAccessibleTo(Builder $query, User $user): Builder
     {
-        if ($user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::NATIONAL_MANAGEMENT])) {
+        if ($user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::MANAGEMENT])) {
             return $query;
         }
 

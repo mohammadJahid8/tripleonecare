@@ -27,7 +27,7 @@ class BelongsToRegionScopeTest extends TestCase
         User::factory()->create(['region_id' => $r2->id]);
 
         $admin = User::factory()->create(['region_id' => $r1->id]);
-        $admin->assignRole(CanonicalRoles::NATIONAL_MANAGEMENT);
+        $admin->assignRole(CanonicalRoles::MANAGEMENT);
         $this->actingAs($admin);
 
         $this->assertSame(3, User::query()->count());
@@ -40,9 +40,10 @@ class BelongsToRegionScopeTest extends TestCase
         User::factory()->create(['region_id' => $r1->id]);
         User::factory()->create(['region_id' => $r2->id]);
 
-        $regional = User::factory()->create(['region_id' => $r1->id]);
-        $regional->assignRole(CanonicalRoles::REGIONAL_MANAGEMENT);
-        $this->actingAs($regional);
+        // Trainer has no bypass-region-scope permission, so it is region-scoped.
+        $staff = User::factory()->create(['region_id' => $r1->id]);
+        $staff->assignRole(CanonicalRoles::TRAINER);
+        $this->actingAs($staff);
 
         $count = User::query()->count();
         $this->assertSame(2, $count, "Expected only users in region {$r1->id}.");

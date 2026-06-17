@@ -10,21 +10,24 @@ use App\Models\User;
 class TimesheetPolicy
 {
     /**
-     * Every authenticated staff member may use the timesheet module.
+     * Access is controlled by the Shield "Timesheet" permissions (so it is
+     * assignable per role in the Roles editor) AND the timesheet business rules
+     * (own records, draft-only edits, manager review).
      */
     public function viewAny(User $user): bool
     {
-        return $this->isStaff($user);
+        return $user->can('ViewAny:Timesheet');
     }
 
     public function view(User $user, Timesheet $timesheet): bool
     {
-        return $this->owns($user, $timesheet) || $timesheet->isReviewableBy($user);
+        return $user->can('View:Timesheet')
+            && ($this->owns($user, $timesheet) || $timesheet->isReviewableBy($user));
     }
 
     public function create(User $user): bool
     {
-        return $this->isStaff($user);
+        return $user->can('Create:Timesheet');
     }
 
     /**
@@ -32,28 +35,31 @@ class TimesheetPolicy
      */
     public function update(User $user, Timesheet $timesheet): bool
     {
-        return $this->owns($user, $timesheet) && $timesheet->status === TimesheetStatus::Draft;
+        return $user->can('Update:Timesheet')
+            && $this->owns($user, $timesheet)
+            && $timesheet->status === TimesheetStatus::Draft;
     }
 
     public function delete(User $user, Timesheet $timesheet): bool
     {
-        return $this->isSiteAdmin($user)
-            || ($this->owns($user, $timesheet) && $timesheet->status === TimesheetStatus::Draft);
+        return $user->can('Delete:Timesheet')
+            && ($this->isSiteAdmin($user)
+                || ($this->owns($user, $timesheet) && $timesheet->status === TimesheetStatus::Draft));
     }
 
     public function deleteAny(User $user): bool
     {
-        return $this->isSiteAdmin($user);
+        return $user->can('DeleteAny:Timesheet') && $this->isSiteAdmin($user);
     }
 
     public function restore(User $user, Timesheet $timesheet): bool
     {
-        return $this->isSiteAdmin($user);
+        return $user->can('Restore:Timesheet') && $this->isSiteAdmin($user);
     }
 
     public function forceDelete(User $user, Timesheet $timesheet): bool
     {
-        return $this->isSiteAdmin($user);
+        return $user->can('ForceDelete:Timesheet') && $this->isSiteAdmin($user);
     }
 
     /**
@@ -64,14 +70,9 @@ class TimesheetPolicy
         return $timesheet->isReviewableBy($user);
     }
 
-    private function isStaff(User $user): bool
-    {
-        return $user->hasAnyRole(CanonicalRoles::all());
-    }
-
     private function isSiteAdmin(User $user): bool
     {
-        return $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::NATIONAL_MANAGEMENT]);
+        return $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::MANAGEMENT]);
     }
 
     private function owns(User $user, Timesheet $timesheet): bool

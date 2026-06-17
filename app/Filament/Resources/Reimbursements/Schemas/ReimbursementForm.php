@@ -26,7 +26,7 @@ class ReimbursementForm
                             ->label('Submitted by')
                             ->options(fn () => User::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id'))
                             ->default(fn () => auth()->id())
-                            ->disabled(fn (): bool => ! auth()->user()?->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::NATIONAL_MANAGEMENT]))
+                            ->disabled(fn (): bool => ! auth()->user()?->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::MANAGEMENT]))
                             ->dehydrated()
                             ->required()
                             ->searchable()

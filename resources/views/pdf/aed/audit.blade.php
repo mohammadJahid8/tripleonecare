@@ -41,6 +41,14 @@
     $auditDateLabel = $audit->audit_date?->format('d M Y') ?? '—';
     $generatedLabel = now()->format('d M Y H:i');
     $auditorName = $audit->auditor?->name ?? 'Triple One Care';
+
+    $namedPhotos = collect([
+        'Evidence of Joules Test' => $audit->joules_photo ?? null,
+        'Battery' => $audit->battery_photo ?? null,
+        'Pads' => $audit->pads_photo ?? null,
+        'AED — Front' => $audit->aed_front_photo ?? null,
+        'AED — Back' => $audit->aed_back_photo ?? null,
+    ])->filter(fn ($p) => is_string($p) && file_exists(storage_path('app/public/' . $p)));
 @endphp
 <!DOCTYPE html>
 <html lang="en">
@@ -327,6 +335,75 @@
                 </tr>
             </table>
         </div>
+
+        <h2>Physical Conditions</h2>
+        <div class="card">
+            <table class="kv-grid">
+                <tr>
+                    <td><div class="kv-label">Device condition</div><div class="kv-value">{{ $audit->device_condition?->getLabel() ?? '—' }}</div></td>
+                    <td><div class="kv-label">Device storage</div><div class="kv-value">{{ $audit->device_storage?->getLabel() ?? '—' }}</div></td>
+                </tr>
+                <tr>
+                    <td><div class="kv-label">Battery lot / serial</div><div class="kv-value">{{ $audit->battery_lot_serial ?? '—' }}</div></td>
+                    <td><div class="kv-label">Battery expiry</div><div class="kv-value">{{ $audit->battery_expiry_date?->format('d M Y') ?? '—' }}@if($audit->battery_expired_or_expiring) · {{ $audit->battery_expired_or_expiring->getLabel() }}@endif</div></td>
+                </tr>
+                <tr>
+                    <td><div class="kv-label">Pads lot no</div><div class="kv-value">{{ $audit->pads_lot_no ?? '—' }}</div></td>
+                    <td><div class="kv-label">Pads expiry</div><div class="kv-value">{{ $audit->pads_expiry_date?->format('d M Y') ?? '—' }}@if($audit->pads_expired_or_expiring) · {{ $audit->pads_expired_or_expiring->getLabel() }}@endif</div></td>
+                </tr>
+                @if ($audit->additional_pads === \App\Enums\YesNo::Yes)
+                <tr>
+                    <td><div class="kv-label">Additional pads lot no</div><div class="kv-value">{{ $audit->additional_pads_lot_no ?? '—' }}</div></td>
+                    <td><div class="kv-label">Additional pads expiry</div><div class="kv-value">{{ $audit->additional_pads_expiry_date?->format('d M Y') ?? '—' }}</div></td>
+                </tr>
+                @endif
+                <tr>
+                    <td><div class="kv-label">Monthly checks</div><div class="kv-value">{{ $audit->monthly_checks?->getLabel() ?? '—' }}</div></td>
+                    <td><div class="kv-label">Signage</div><div class="kv-value">{{ $audit->signage?->getLabel() ?? '—' }}</div></td>
+                </tr>
+            </table>
+        </div>
+
+        <h2>Test Completion</h2>
+        <div class="card">
+            <table class="kv-grid">
+                <tr>
+                    <td><div class="kv-label">Overall test result</div><div class="kv-value">{{ $audit->overall_test_result?->getLabel() ?? '—' }}</div></td>
+                    <td><div class="kv-label">Status indicator</div><div class="kv-value">{{ $audit->status_indicator?->getLabel() ?? '—' }}</div></td>
+                </tr>
+                <tr>
+                    <td><div class="kv-label">Audible alerts</div><div class="kv-value">{{ $audit->audible_alerts?->getLabel() ?? '—' }}</div></td>
+                    <td><div class="kv-label">Recorded joules</div><div class="kv-value">{{ $audit->recorded_joules ?? '—' }}</div></td>
+                </tr>
+                <tr>
+                    <td><div class="kv-label">AED kit complete</div><div class="kv-value">{{ $audit->aed_kit_complete?->getLabel() ?? '—' }}</div></td>
+                    <td><div class="kv-label">Consumables replaced</div><div class="kv-value">{{ $audit->consumables_replaced?->getLabel() ?? '—' }}</div></td>
+                </tr>
+                <tr>
+                    <td><div class="kv-label">Next test due label</div><div class="kv-value">{{ $audit->next_test_due_label?->getLabel() ?? '—' }}</div></td>
+                    <td><div class="kv-label">Testing location</div><div class="kv-value">{{ $audit->testing_location ?? '—' }}</div></td>
+                </tr>
+            </table>
+        </div>
+
+        @if ($namedPhotos->isNotEmpty())
+        <h2>Test Photos</h2>
+        <table class="photos">
+            @foreach ($namedPhotos->chunk(2) as $row)
+                <tr>
+                    @foreach ($row as $label => $photo)
+                        <td>
+                            <div style="font-size:9px;color:#6b7280;text-transform:uppercase;margin-bottom:4px;">{{ $label }}</div>
+                            <img src="{{ storage_path('app/public/' . $photo) }}" alt="{{ $label }}">
+                        </td>
+                    @endforeach
+                    @if ($row->count() < 2)
+                        <td style="border: 0; background: transparent;"></td>
+                    @endif
+                </tr>
+            @endforeach
+        </table>
+        @endif
 
         <h2>Consumables at Time of Audit</h2>
         @if ($snapshot->isEmpty())

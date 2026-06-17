@@ -70,7 +70,7 @@ class Timesheet extends Model implements AuditableContract
      */
     public function isReviewableBy(User $user): bool
     {
-        if ($user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::NATIONAL_MANAGEMENT])) {
+        if ($user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::MANAGEMENT])) {
             return true;
         }
 

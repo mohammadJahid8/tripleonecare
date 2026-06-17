@@ -99,6 +99,6 @@ class AllowancesTable
     {
         $user = auth()->user();
 
-        return $user instanceof User && $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::NATIONAL_MANAGEMENT]);
+        return $user instanceof User && $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::MANAGEMENT]);
     }
 }

@@ -43,7 +43,7 @@ class RepliesRelationManager extends RelationManager
                     ->visible(function (): bool {
                         $user = auth()->user();
 
-                        return $user instanceof User && $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::NATIONAL_MANAGEMENT]);
+                        return $user instanceof User && $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::MANAGEMENT]);
                     })
                     ->default(false),
                 FileUpload::make('attachment_paths')
@@ -62,7 +62,7 @@ class RepliesRelationManager extends RelationManager
         return $table
             ->modifyQueryUsing(function (Builder $query): Builder {
                 $user = auth()->user();
-                if ($user instanceof User && ! $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::NATIONAL_MANAGEMENT])) {
+                if ($user instanceof User && ! $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::MANAGEMENT])) {
                     $query->where('is_internal', false);
                 }
 
@@ -104,7 +104,7 @@ class RepliesRelationManager extends RelationManager
                 EditAction::make()
                     ->mutateDataUsing(function (array $data, TicketReply $record): array {
                         $user = auth()->user();
-                        if (! ($user instanceof User && $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::NATIONAL_MANAGEMENT]))) {
+                        if (! ($user instanceof User && $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::MANAGEMENT]))) {
                             $data['is_internal'] = $record->is_internal;
                         }
 

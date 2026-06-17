@@ -56,8 +56,8 @@ class DealsPipelineWidget extends StatsOverviewWidget
         $user = auth()->user();
 
         if ($user instanceof User
-            && $user->hasRole(CanonicalRoles::OFFICE_ADMIN)
-            && ! $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::NATIONAL_MANAGEMENT])
+            && $user->hasRole(CanonicalRoles::NSO_ADMIN)
+            && ! $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::MANAGEMENT])
         ) {
             $query->where('owner_id', $user->id);
         }

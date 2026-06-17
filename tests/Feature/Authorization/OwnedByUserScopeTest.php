@@ -22,7 +22,7 @@ class OwnedByUserScopeTest extends TestCase
     public function test_employee_only_sees_own_records(): void
     {
         $employee = User::factory()->create();
-        $employee->assignRole(CanonicalRoles::EMPLOYEE);
+        $employee->assignRole(CanonicalRoles::TRAINER);
         $other = User::factory()->create();
 
         Reimbursement::factory()->for($employee)->create();
@@ -41,7 +41,7 @@ class OwnedByUserScopeTest extends TestCase
         Reimbursement::factory()->for($other)->create();
 
         $admin = User::factory()->create();
-        $admin->assignRole(CanonicalRoles::NATIONAL_MANAGEMENT);
+        $admin->assignRole(CanonicalRoles::MANAGEMENT);
         $this->actingAs($admin);
 
         $this->assertSame(2, Reimbursement::query()->count());

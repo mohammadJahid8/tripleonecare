@@ -138,10 +138,10 @@ class CrmDealTest extends TestCase
     public function test_sales_user_only_sees_own_deals(): void
     {
         $sales = User::factory()->create();
-        $sales->assignRole(CanonicalRoles::OFFICE_ADMIN);
+        $sales->assignRole(CanonicalRoles::NSO_ADMIN);
 
         $other = User::factory()->create();
-        $other->assignRole(CanonicalRoles::OFFICE_ADMIN);
+        $other->assignRole(CanonicalRoles::NSO_ADMIN);
 
         $contact = Contact::factory()->create();
 

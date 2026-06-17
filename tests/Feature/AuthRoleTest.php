@@ -30,11 +30,11 @@ class AuthRoleTest extends TestCase
     {
         $expected = [
             CanonicalRoles::SUPER_ADMIN,
-            CanonicalRoles::NATIONAL_MANAGEMENT,
-            CanonicalRoles::REGIONAL_MANAGEMENT,
-            CanonicalRoles::OFFICE_ADMIN,
+            CanonicalRoles::MANAGEMENT,
+            CanonicalRoles::MANAGEMENT,
+            CanonicalRoles::NSO_ADMIN,
             CanonicalRoles::TRAINER,
-            CanonicalRoles::EMPLOYEE,
+            CanonicalRoles::TRAINER,
         ];
 
         foreach ($expected as $name) {
@@ -57,7 +57,7 @@ class AuthRoleTest extends TestCase
     public function test_user_with_role_can_access_admin_panel(): void
     {
         $user = User::factory()->create();
-        $user->assignRole(CanonicalRoles::OFFICE_ADMIN);
+        $user->assignRole(CanonicalRoles::NSO_ADMIN);
 
         $panel = Filament::getPanel('admin');
 

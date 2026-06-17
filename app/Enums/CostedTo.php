@@ -20,8 +20,8 @@ enum CostedTo: string implements HasLabel
             self::Events => 'Events',
             self::OnsiteServices => 'Onsite Services',
             self::Travel => 'Travel',
-            self::Admin => 'Admin',
-            self::Setup => 'Setup',
+            self::Admin => 'Admin Time',
+            self::Setup => 'Setup Time',
         };
     }
 

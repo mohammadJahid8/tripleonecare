@@ -96,7 +96,7 @@ class TimesheetResource extends Resource
         $user ??= auth()->user();
 
         return $user instanceof User
-            && $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::NATIONAL_MANAGEMENT]);
+            && $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::MANAGEMENT]);
     }
 
     /**

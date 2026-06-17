@@ -79,7 +79,7 @@ class TicketResource extends Resource
         $query = parent::getEloquentQuery();
         $user = auth()->user();
 
-        if ($user instanceof User && ! $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::NATIONAL_MANAGEMENT])) {
+        if ($user instanceof User && ! $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::MANAGEMENT])) {
             $query->where(function (Builder $q) use ($user): void {
                 $q->where('requester_id', $user->id)
                     ->orWhere('assignee_id', $user->id);

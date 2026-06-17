@@ -92,6 +92,6 @@ class TicketReplyPolicy
 
     private function isManager(AuthUser $authUser): bool
     {
-        return $authUser instanceof User && $authUser->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::NATIONAL_MANAGEMENT]);
+        return $authUser instanceof User && $authUser->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::MANAGEMENT]);
     }
 }

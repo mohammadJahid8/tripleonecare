@@ -12,16 +12,21 @@ use App\Filament\Resources\Timesheets\Pages\ListTimesheets;
 use App\Filament\Resources\Timesheets\Pages\ViewTimesheet;
 use App\Filament\Resources\Timesheets\TimesheetResource;
 use App\Mail\TimesheetCsvReport;
+use App\Mail\TimesheetSubmittedNotification;
 use App\Models\Course;
+use App\Models\Region;
 use App\Models\Timesheet;
 use App\Models\TimesheetEntry;
 use App\Models\User;
 use App\Support\TimesheetCsv;
+use Database\Seeders\FormsPermissionSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Database\Seeders\ShieldSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
 class TimesheetTest extends TestCase
@@ -32,10 +37,24 @@ class TimesheetTest extends TestCase
     {
         parent::setUp();
 
-        $this->seed([RolesAndPermissionsSeeder::class, ShieldSeeder::class]);
+        $this->seed([RolesAndPermissionsSeeder::class, FormsPermissionSeeder::class, ShieldSeeder::class]);
+
+        // Timesheet access is admin-assigned per role (no seeder default). Grant it to
+        // every working role for these tests, mirroring an admin enabling it in the editor.
+        $timesheetPerms = ['ViewAny:Timesheet', 'View:Timesheet', 'Create:Timesheet', 'Update:Timesheet', 'Delete:Timesheet', 'DeleteAny:Timesheet', 'Restore:Timesheet', 'ForceDelete:Timesheet'];
+
+        foreach (CanonicalRoles::all() as $roleName) {
+            if ($roleName === CanonicalRoles::SUPER_ADMIN) {
+                continue;
+            }
+
+            Role::where('name', $roleName)->first()?->givePermissionTo($timesheetPerms);
+        }
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 
-    private function staff(string $role = CanonicalRoles::EMPLOYEE): User
+    private function staff(string $role = CanonicalRoles::TRAINER): User
     {
         $user = User::factory()->create();
         $user->assignRole($role);
@@ -66,13 +85,13 @@ class TimesheetTest extends TestCase
 
         $entry->refresh();
 
-        // Travel now captures time manually (Google distance/time was dropped):
-        // the start/end/break fields are kept and worked hours are computed.
+        // Travel captures start/end time, but break applies to Training/Events only,
+        // so the break is cleared and worked hours = the full duration.
         $this->assertNotNull($entry->start_time);
         $this->assertNotNull($entry->end_time);
-        $this->assertSame(30, $entry->break_minutes);
-        // 8h − 30m break = 7.5h
-        $this->assertEqualsWithDelta(7.5, (float) $entry->worked_hours, 0.001);
+        $this->assertNull($entry->break_minutes);
+        // 8h, no break deduction
+        $this->assertEqualsWithDelta(8.0, (float) $entry->worked_hours, 0.001);
     }
 
     public function test_course_time_is_snapshotted_from_course(): void
@@ -84,22 +103,56 @@ class TimesheetTest extends TestCase
         $this->assertEqualsWithDelta(8.0, (float) $entry->fresh()->course_hours, 0.001);
     }
 
-    public function test_training_setup_and_set_down_add_to_worked_hours(): void
+    public function test_selecting_submitter_auto_fills_home_costing_from_their_region(): void
+    {
+        $region = Region::factory()->create();
+
+        $admin = $this->staff(CanonicalRoles::SUPER_ADMIN);
+        $report = User::factory()->create(['region_id' => $region->id]);
+        $report->assignRole(CanonicalRoles::TRAINER);
+
+        $this->actingAs($admin);
+
+        $component = Livewire::test(CreateTimesheet::class)
+            ->set('data.user_id', $report->id);
+
+        $entries = $component->get('data.entries');
+        $firstEntry = is_array($entries) ? reset($entries) : [];
+
+        $this->assertEquals($region->id, $firstEntry['region_id'] ?? null);
+    }
+
+    public function test_timesheet_access_follows_the_view_any_permission(): void
+    {
+        $sales = $this->staff(CanonicalRoles::SALES);
+        $this->actingAs($sales);
+
+        // Granted by default (FormsPermissionSeeder) → visible.
+        $this->assertTrue($sales->can('ViewAny:Timesheet'));
+        Livewire::test(ListTimesheets::class)->assertSuccessful();
+
+        // Untick "View Any" for the sales role in the editor → access is removed.
+        Role::where('name', CanonicalRoles::SALES)->first()->revokePermissionTo('ViewAny:Timesheet');
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $this->assertFalse($sales->fresh()->can('ViewAny:Timesheet'));
+        Livewire::test(ListTimesheets::class)->assertForbidden();
+    }
+
+    public function test_worked_hours_deduct_break_from_duration(): void
     {
         $entry = TimesheetEntry::factory()->create([
             'costed_to' => CostedTo::Training,
             'start_time' => '09:00',
             'end_time' => '17:00',
             'break_minutes' => 30,
-            'setup_before' => true,
-            'set_down_after' => true,
         ]);
 
-        // 8h − 30m break + 30m setup + 30m set-down = 8.5h
-        $this->assertEqualsWithDelta(8.5, (float) $entry->fresh()->worked_hours, 0.001);
+        // 8h − 30m break = 7.5h
+        $this->assertEqualsWithDelta(7.5, (float) $entry->fresh()->worked_hours, 0.001);
     }
 
-    public function test_non_training_entry_clears_course_and_setup_fields(): void
+    public function test_non_training_entry_clears_course_fields(): void
     {
         $course = Course::factory()->create(['standard_hours' => 8]);
 
@@ -109,18 +162,15 @@ class TimesheetTest extends TestCase
             'start_time' => '09:00',
             'end_time' => '17:00',
             'break_minutes' => 30,
-            'setup_before' => true,
-            'set_down_after' => true,
         ]);
 
         $entry->refresh();
 
         $this->assertNull($entry->course_id);
         $this->assertNull($entry->course_hours);
-        $this->assertFalse($entry->setup_before);
-        $this->assertFalse($entry->set_down_after);
-        // Setup/set-down do not apply, so worked hours = 8h − 30m = 7.5h
-        $this->assertEqualsWithDelta(7.5, (float) $entry->worked_hours, 0.001);
+        // Admin is not Training/Events, so break is cleared: worked hours = 8h (no deduction).
+        $this->assertNull($entry->break_minutes);
+        $this->assertEqualsWithDelta(8.0, (float) $entry->worked_hours, 0.001);
     }
 
     public function test_staff_can_save_a_draft_then_submit(): void
@@ -161,7 +211,7 @@ class TimesheetTest extends TestCase
             ->fillForm([
                 'user_id' => $staff->id,
                 'entries' => [
-                    ['work_date' => '2026-06-05', 'costed_to' => CostedTo::Admin->value, 'start_time' => '08:00', 'end_time' => '12:00', 'break_minutes' => 15],
+                    ['work_date' => '2026-06-05', 'costed_to' => CostedTo::Travel->value, 'start_time' => '08:00', 'end_time' => '12:00'],
                 ],
             ])
             ->call('createWithStatus', TimesheetStatus::Submitted->value)
@@ -170,6 +220,67 @@ class TimesheetTest extends TestCase
         $timesheet = Timesheet::query()->where('user_id', $staff->id)->latest('id')->firstOrFail();
         $this->assertSame(TimesheetStatus::Submitted, $timesheet->status);
         $this->assertNotNull($timesheet->submitted_at);
+    }
+
+    public function test_overlapping_line_items_on_the_same_date_are_blocked(): void
+    {
+        $staff = $this->staff();
+        $this->actingAs($staff);
+
+        Livewire::test(CreateTimesheet::class)
+            ->fillForm([
+                'user_id' => $staff->id,
+                'entries' => [
+                    ['work_date' => '2026-06-05', 'costed_to' => CostedTo::Training->value, 'start_time' => '08:30', 'end_time' => '09:30', 'break_minutes' => 15],
+                    ['work_date' => '2026-06-05', 'costed_to' => CostedTo::Travel->value, 'start_time' => '09:00', 'end_time' => '10:00'],
+                ],
+            ])
+            ->call('createWithStatus', TimesheetStatus::Submitted->value)
+            ->assertHasFormErrors(['entries']);
+    }
+
+    public function test_submitting_a_timesheet_emails_the_assigned_manager(): void
+    {
+        Mail::fake();
+
+        $manager = $this->staff(CanonicalRoles::MANAGEMENT);
+        $staff = User::factory()->create(['direct_manager_id' => $manager->id]);
+        $staff->assignRole(CanonicalRoles::TRAINER);
+        $this->actingAs($staff);
+
+        Livewire::test(CreateTimesheet::class)
+            ->fillForm([
+                'user_id' => $staff->id,
+                'entries' => [
+                    ['work_date' => '2026-06-05', 'costed_to' => CostedTo::Training->value, 'start_time' => '09:00', 'end_time' => '17:00', 'break_minutes' => 30],
+                ],
+            ])
+            ->call('createWithStatus', TimesheetStatus::Submitted->value)
+            ->assertHasNoFormErrors();
+
+        Mail::assertSent(TimesheetSubmittedNotification::class, fn (TimesheetSubmittedNotification $mail): bool => $mail->hasTo($manager->email));
+    }
+
+    public function test_saving_a_draft_does_not_email_the_manager(): void
+    {
+        Mail::fake();
+
+        $manager = $this->staff(CanonicalRoles::MANAGEMENT);
+        $staff = User::factory()->create(['direct_manager_id' => $manager->id]);
+        $staff->assignRole(CanonicalRoles::TRAINER);
+        $this->actingAs($staff);
+
+        Livewire::test(CreateTimesheet::class)
+            ->fillForm([
+                'user_id' => $staff->id,
+                'entries' => [
+                    ['work_date' => '2026-06-05', 'costed_to' => CostedTo::Training->value, 'start_time' => '09:00', 'end_time' => '17:00', 'break_minutes' => 30],
+                ],
+            ])
+            ->call('createWithStatus', TimesheetStatus::Draft->value)
+            ->assertHasNoFormErrors();
+
+        Mail::assertNotSent(TimesheetSubmittedNotification::class);
     }
 
     public function test_owner_can_edit_draft_but_not_after_submission(): void
@@ -185,9 +296,9 @@ class TimesheetTest extends TestCase
 
     public function test_manager_can_approve_a_direct_report_timesheet(): void
     {
-        $manager = $this->staff(CanonicalRoles::REGIONAL_MANAGEMENT);
+        $manager = $this->staff(CanonicalRoles::MANAGEMENT);
         $report = User::factory()->create(['direct_manager_id' => $manager->id]);
-        $report->assignRole(CanonicalRoles::EMPLOYEE);
+        $report->assignRole(CanonicalRoles::TRAINER);
 
         $timesheet = Timesheet::factory()->submitted()->create(['user_id' => $report->id]);
 
@@ -204,9 +315,9 @@ class TimesheetTest extends TestCase
 
     public function test_manager_can_reject_with_a_comment(): void
     {
-        $manager = $this->staff(CanonicalRoles::REGIONAL_MANAGEMENT);
+        $manager = $this->staff(CanonicalRoles::MANAGEMENT);
         $report = User::factory()->create(['direct_manager_id' => $manager->id]);
-        $report->assignRole(CanonicalRoles::EMPLOYEE);
+        $report->assignRole(CanonicalRoles::TRAINER);
 
         $timesheet = Timesheet::factory()->submitted()->create(['user_id' => $report->id]);
 
@@ -231,9 +342,10 @@ class TimesheetTest extends TestCase
 
     public function test_query_scope_limits_visibility_by_role(): void
     {
-        $manager = $this->staff(CanonicalRoles::REGIONAL_MANAGEMENT);
+        // NSO Admin is not a site admin, so it is scoped to its own + direct reports.
+        $manager = $this->staff(CanonicalRoles::NSO_ADMIN);
         $report = User::factory()->create(['direct_manager_id' => $manager->id]);
-        $report->assignRole(CanonicalRoles::EMPLOYEE);
+        $report->assignRole(CanonicalRoles::TRAINER);
         $stranger = $this->staff();
         $siteAdmin = $this->staff(CanonicalRoles::SUPER_ADMIN);
 
@@ -315,7 +427,7 @@ class TimesheetTest extends TestCase
         $this->actingAs($employee);
         $this->assertFalse((new HomeDashboard)->canViewTimesheetsTab());
 
-        $manager = $this->staff(CanonicalRoles::REGIONAL_MANAGEMENT);
+        $manager = $this->staff(CanonicalRoles::MANAGEMENT);
         $this->actingAs($manager);
         $this->assertTrue((new HomeDashboard)->canViewTimesheetsTab());
 
@@ -328,9 +440,9 @@ class TimesheetTest extends TestCase
 
     public function test_dashboard_timesheets_tab_renders_with_submitted_timesheets(): void
     {
-        $manager = $this->staff(CanonicalRoles::REGIONAL_MANAGEMENT);
+        $manager = $this->staff(CanonicalRoles::MANAGEMENT);
         $report = User::factory()->create(['direct_manager_id' => $manager->id]);
-        $report->assignRole(CanonicalRoles::EMPLOYEE);
+        $report->assignRole(CanonicalRoles::TRAINER);
         Timesheet::factory()->submitted()->create(['user_id' => $report->id]);
 
         $this->actingAs($manager);
@@ -342,9 +454,9 @@ class TimesheetTest extends TestCase
 
     public function test_dashboard_timesheets_tab_summarises_hours_and_recent_reviews(): void
     {
-        $manager = $this->staff(CanonicalRoles::REGIONAL_MANAGEMENT);
+        $manager = $this->staff(CanonicalRoles::MANAGEMENT);
         $report = User::factory()->create(['direct_manager_id' => $manager->id]);
-        $report->assignRole(CanonicalRoles::EMPLOYEE);
+        $report->assignRole(CanonicalRoles::TRAINER);
 
         // Submitted timesheet with a 7.5h Training entry (this month).
         $submitted = Timesheet::factory()->submitted()->create(['user_id' => $report->id]);
@@ -379,7 +491,7 @@ class TimesheetTest extends TestCase
 
         $breakdown = collect($page->getTimesheetCostedToBreakdown())->keyBy('label');
         $this->assertEqualsWithDelta(7.5, $breakdown['Training']['hours'], 0.01);
-        $this->assertEqualsWithDelta(3.0, $breakdown['Admin']['hours'], 0.01);
+        $this->assertEqualsWithDelta(3.0, $breakdown['Admin Time']['hours'], 0.01);
 
         $reviewed = $page->getRecentlyReviewedTimesheets();
         $this->assertCount(1, $reviewed);

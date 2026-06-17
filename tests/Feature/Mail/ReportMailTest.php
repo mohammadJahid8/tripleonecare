@@ -23,7 +23,8 @@ class ReportMailTest extends TestCase
         $content = $mail->content();
 
         $this->assertSame('AED audit completed', $envelope->subject);
-        $this->assertSame('mail.test-fixture', $content->view);
+        // Rendered as markdown so the mail:: components resolve (see ReportMail::content()).
+        $this->assertSame('mail.test-fixture', $content->markdown);
         $this->assertSame(['device_serial' => 'AED-9001'], $content->with);
     }
 

@@ -63,7 +63,7 @@ class TicketCrudTest extends TestCase
     public function test_create_applies_category_default_assignee_and_sla(): void
     {
         $tlOps = User::factory()->create();
-        $tlOps->assignRole(CanonicalRoles::REGIONAL_MANAGEMENT);
+        $tlOps->assignRole(CanonicalRoles::MANAGEMENT);
 
         $category = TicketCategory::factory()
             ->withDefaultAssignee($tlOps->id)
@@ -130,10 +130,10 @@ class TicketCrudTest extends TestCase
     public function test_employee_only_sees_own_or_assigned_tickets(): void
     {
         $employee = User::factory()->create();
-        $employee->assignRole(CanonicalRoles::OFFICE_ADMIN);
+        $employee->assignRole(CanonicalRoles::NSO_ADMIN);
 
         $other = User::factory()->create();
-        $other->assignRole(CanonicalRoles::OFFICE_ADMIN);
+        $other->assignRole(CanonicalRoles::NSO_ADMIN);
 
         $mineRequester = Ticket::factory()->create([
             'category_id' => $this->itCategory->id,
@@ -165,7 +165,7 @@ class TicketCrudTest extends TestCase
     public function test_employee_cannot_view_unrelated_ticket(): void
     {
         $employee = User::factory()->create();
-        $employee->assignRole(CanonicalRoles::OFFICE_ADMIN);
+        $employee->assignRole(CanonicalRoles::NSO_ADMIN);
 
         $other = User::factory()->create();
         $ticket = Ticket::factory()->create([
@@ -181,7 +181,7 @@ class TicketCrudTest extends TestCase
     public function test_employee_cannot_delete_ticket(): void
     {
         $employee = User::factory()->create();
-        $employee->assignRole(CanonicalRoles::OFFICE_ADMIN);
+        $employee->assignRole(CanonicalRoles::NSO_ADMIN);
 
         $ticket = Ticket::factory()->create([
             'category_id' => $this->itCategory->id,

@@ -13,6 +13,10 @@ class EditKitAudit extends EditRecord
 {
     protected static string $resource = KitAuditResource::class;
 
+    // Save the audit and its items atomically — a failed item write must not
+    // leave a half-saved audit behind.
+    protected ?bool $hasDatabaseTransactions = true;
+
     protected function getHeaderActions(): array
     {
         return [

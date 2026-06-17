@@ -34,11 +34,9 @@ class AedConsumablesQueue extends Page implements HasTable
 
     protected static string|UnitEnum|null $navigationGroup = 'Warehouse';
 
-    protected static bool $shouldRegisterNavigation = false;
-
     protected static ?int $navigationSort = 4;
 
-    protected static ?string $navigationLabel = 'AED Consumables Queue';
+    protected static ?string $navigationLabel = 'AED Replacement Queue';
 
     protected static ?string $title = 'AED Consumables — Expiring & Replacement Queue';
 

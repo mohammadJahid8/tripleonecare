@@ -98,7 +98,7 @@ class TicketCategoryTest extends TestCase
     public function test_employee_role_can_view_but_not_create(): void
     {
         $employee = User::factory()->create();
-        $employee->assignRole(CanonicalRoles::OFFICE_ADMIN);
+        $employee->assignRole(CanonicalRoles::NSO_ADMIN);
         $this->actingAs($employee);
 
         $this->assertTrue($employee->can('viewAny', TicketCategory::class));

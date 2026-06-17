@@ -15,11 +15,6 @@ class TimesheetEntry extends Model implements AuditableContract
     /** @use HasFactory<TimesheetEntryFactory> */
     use Auditable, HasFactory;
 
-    /**
-     * Minutes auto-added to worked hours for setup-before / set-down-after a course.
-     */
-    public const SETUP_MINUTES = 30;
-
     protected $fillable = [
         'timesheet_id',
         'work_date',
@@ -29,8 +24,6 @@ class TimesheetEntry extends Model implements AuditableContract
         'start_time',
         'end_time',
         'break_minutes',
-        'setup_before',
-        'set_down_after',
         'worked_hours',
         'course_hours',
         'comments',
@@ -42,8 +35,6 @@ class TimesheetEntry extends Model implements AuditableContract
             'work_date' => 'date',
             'costed_to' => CostedTo::class,
             'break_minutes' => 'integer',
-            'setup_before' => 'boolean',
-            'set_down_after' => 'boolean',
             'worked_hours' => 'decimal:2',
             'course_hours' => 'decimal:2',
         ];
@@ -52,22 +43,18 @@ class TimesheetEntry extends Model implements AuditableContract
     protected static function booted(): void
     {
         static::saving(function (self $entry): void {
-            // Categories that don't track time (Travel) never carry time fields.
             $costedTo = $entry->costed_to instanceof CostedTo
                 ? $entry->costed_to
                 : CostedTo::tryFrom((string) $entry->costed_to);
 
-            if ($costedTo !== null && ! $costedTo->tracksTime()) {
-                $entry->start_time = null;
-                $entry->end_time = null;
+            // Break time applies to Training and Events only; cleared for every other category.
+            if ($costedTo !== CostedTo::Training && $costedTo !== CostedTo::Events) {
                 $entry->break_minutes = null;
             }
 
-            // Course selection and setup/set-down only apply to Training.
+            // Course selection only applies to Training.
             if ($costedTo !== CostedTo::Training) {
                 $entry->course_id = null;
-                $entry->setup_before = false;
-                $entry->set_down_after = false;
             }
 
             // Snapshot the course's standard hours so historical entries are not
@@ -77,15 +64,10 @@ class TimesheetEntry extends Model implements AuditableContract
                 : null;
 
             // Worked hours are always recomputed server-side; never trust the client.
-            // Setup-before and set-down-after each add a fixed block of minutes.
-            $extraMinutes = ($entry->setup_before ? self::SETUP_MINUTES : 0)
-                + ($entry->set_down_after ? self::SETUP_MINUTES : 0);
-
             $entry->worked_hours = self::computeWorkedHours(
                 $entry->start_time,
                 $entry->end_time,
                 $entry->break_minutes,
-                $extraMinutes,
             );
         });
     }
@@ -106,10 +88,10 @@ class TimesheetEntry extends Model implements AuditableContract
     }
 
     /**
-     * Worked hours = End − Start − Break (+ any setup/set-down minutes), in decimal
-     * hours. Returns null when either bound is missing; never returns a negative value.
+     * Worked hours = End − Start − Break, in decimal hours. Returns null when
+     * either bound is missing; never returns a negative value.
      */
-    public static function computeWorkedHours(?string $start, ?string $end, ?int $breakMinutes, int $extraMinutes = 0): ?float
+    public static function computeWorkedHours(?string $start, ?string $end, ?int $breakMinutes): ?float
     {
         $startMinutes = self::timeToMinutes($start);
         $endMinutes = self::timeToMinutes($end);
@@ -118,7 +100,7 @@ class TimesheetEntry extends Model implements AuditableContract
             return null;
         }
 
-        $worked = $endMinutes - $startMinutes - (int) $breakMinutes + $extraMinutes;
+        $worked = $endMinutes - $startMinutes - (int) $breakMinutes;
 
         return round(max(0, $worked) / 60, 2);
     }

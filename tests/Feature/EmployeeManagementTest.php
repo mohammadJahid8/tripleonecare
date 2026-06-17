@@ -39,7 +39,7 @@ class EmployeeManagementTest extends TestCase
     public function test_inactive_user_cannot_access_panel(): void
     {
         $user = User::factory()->create(['is_active' => false]);
-        $user->assignRole(CanonicalRoles::OFFICE_ADMIN);
+        $user->assignRole(CanonicalRoles::NSO_ADMIN);
 
         $this->assertFalse($user->canAccessPanel(Filament::getPanel('admin')));
     }
@@ -47,7 +47,7 @@ class EmployeeManagementTest extends TestCase
     public function test_active_user_with_role_can_access_panel(): void
     {
         $user = User::factory()->create(['is_active' => true]);
-        $user->assignRole(CanonicalRoles::OFFICE_ADMIN);
+        $user->assignRole(CanonicalRoles::NSO_ADMIN);
 
         $this->assertTrue($user->canAccessPanel(Filament::getPanel('admin')));
     }
@@ -77,7 +77,7 @@ class EmployeeManagementTest extends TestCase
     public function test_can_edit_user_to_toggle_active_and_change_roles(): void
     {
         $user = User::factory()->create(['is_active' => true]);
-        $user->assignRole(CanonicalRoles::OFFICE_ADMIN);
+        $user->assignRole(CanonicalRoles::NSO_ADMIN);
 
         Livewire::test(EditUser::class, ['record' => $user->id])
             ->fillForm([
@@ -91,7 +91,7 @@ class EmployeeManagementTest extends TestCase
 
         $this->assertFalse($user->is_active);
         $this->assertTrue($user->hasRole(CanonicalRoles::TRAINER));
-        $this->assertFalse($user->hasRole(CanonicalRoles::OFFICE_ADMIN));
+        $this->assertFalse($user->hasRole(CanonicalRoles::NSO_ADMIN));
     }
 
     public function test_user_email_must_be_unique(): void

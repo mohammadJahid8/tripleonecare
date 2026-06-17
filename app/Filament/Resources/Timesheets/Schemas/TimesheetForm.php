@@ -9,16 +9,17 @@ use App\Models\Region;
 use App\Models\TimesheetEntry;
 use App\Models\User;
 use App\Support\StaffName;
+use Closure;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TimePicker;
-use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 
 class TimesheetForm
@@ -44,6 +45,15 @@ class TimesheetForm
                                 ->required()
                                 ->searchable()
                                 ->live()
+                                ->afterStateUpdated(function (Set $set, Get $get): void {
+                                    // Auto-fill every line's Home costing from the selected
+                                    // staff member's region (their home costing).
+                                    $regionId = self::userRegionId($get('user_id'));
+
+                                    foreach (array_keys($get('entries') ?? []) as $key) {
+                                        $set("entries.{$key}.region_id", $regionId);
+                                    }
+                                })
                                 ->columnSpan(1),
                             Placeholder::make('first_name')
                                 ->label('First name')
@@ -67,12 +77,20 @@ class TimesheetForm
                                         ->default(now())
                                         ->required()
                                         ->columnSpan(1),
+                                    Select::make('region_id')
+                                        ->label('Home costing')
+                                        ->options(fn () => Region::query()->orderBy('name')->pluck('name', 'id'))
+                                        ->default(fn (Get $get) => self::userRegionId($get('../../user_id')))
+                                        ->searchable()
+                                        ->columnSpanFull(),
                                     Select::make('costed_to')
                                         ->label('Costed to')
-                                        ->options(CostedTo::class)
+                                        ->options(fn (): array => collect(CostedTo::cases())
+                                            ->mapWithKeys(fn (CostedTo $category): array => [$category->value => $category->getLabel()])
+                                            ->all())
                                         ->required()
                                         ->live()
-                                        ->columnSpan(1),
+                                        ->columnSpanFull(),
                                     Select::make('course_id')
                                         ->label('Course completed')
                                         ->options(fn () => Course::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id'))
@@ -85,21 +103,6 @@ class TimesheetForm
                                         ->label('Course time')
                                         ->content(fn (Get $get): string => self::courseHours($get('course_id')))
                                         ->visible(fn (Get $get): bool => self::isTraining($get('costed_to')))
-                                        ->columnSpan(1),
-                                    Toggle::make('setup_before')
-                                        ->label('Add setup time before course (+30 min)')
-                                        ->live()
-                                        ->visible(fn (Get $get): bool => self::isTraining($get('costed_to')))
-                                        ->columnSpan(1),
-                                    Toggle::make('set_down_after')
-                                        ->label('Add set-down time after course (+30 min)')
-                                        ->live()
-                                        ->visible(fn (Get $get): bool => self::isTraining($get('costed_to')))
-                                        ->columnSpan(1),
-                                    Select::make('region_id')
-                                        ->label('Home costing')
-                                        ->options(fn () => Region::query()->orderBy('name')->pluck('name', 'id'))
-                                        ->searchable()
                                         ->columnSpan(1),
                                     TimePicker::make('start_time')
                                         ->label('Start time')
@@ -123,7 +126,7 @@ class TimesheetForm
                                             45 => '45 mins',
                                             60 => '60 mins',
                                         ])
-                                        ->visible(fn (Get $get): bool => self::tracksTime($get('costed_to')))
+                                        ->visible(fn (Get $get): bool => self::isBreakEligible($get('costed_to')))
                                         ->columnSpan(1),
                                     Placeholder::make('worked_hours')
                                         ->label('Worked hours')
@@ -136,6 +139,11 @@ class TimesheetForm
                                 ]),
                             ])
                             ->itemLabel(fn (array $state): ?string => self::itemLabel($state))
+                            ->rule(static fn (): Closure => static function (string $attribute, mixed $value, Closure $fail): void {
+                                if (is_array($value) && ($message = self::overlapError($value)) !== null) {
+                                    $fail($message);
+                                }
+                            })
                             ->collapsible()
                             ->defaultItems(1)
                             ->addActionLabel('Add line item')
@@ -149,7 +157,7 @@ class TimesheetForm
         $user = auth()->user();
 
         return $user instanceof User
-            && $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::NATIONAL_MANAGEMENT]);
+            && $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::MANAGEMENT]);
     }
 
     private static function namePart(mixed $userId, string $key): string
@@ -189,24 +197,93 @@ class TimesheetForm
         return $enum === CostedTo::Training;
     }
 
+    private static function isBreakEligible(mixed $costedTo): bool
+    {
+        $enum = $costedTo instanceof CostedTo ? $costedTo : CostedTo::tryFrom((string) $costedTo);
+
+        return in_array($enum, [CostedTo::Training, CostedTo::Events], true);
+    }
+
+    /**
+     * Block two line items that share a date and overlap in time — a person can't be
+     * in two functions at once (e.g. training 08:30–09:00 and travel 08:30–09:00).
+     *
+     * @param  array<int|string, mixed>  $entries
+     */
+    private static function overlapError(array $entries): ?string
+    {
+        $byDate = [];
+
+        foreach ($entries as $entry) {
+            if (! is_array($entry)) {
+                continue;
+            }
+
+            $date = $entry['work_date'] ?? null;
+            $start = self::toMinutes($entry['start_time'] ?? null);
+            $end = self::toMinutes($entry['end_time'] ?? null);
+
+            if ($date === null || $start === null || $end === null) {
+                continue;
+            }
+
+            $dateKey = is_string($date) ? substr($date, 0, 10) : (string) $date;
+
+            foreach ($byDate[$dateKey] ?? [] as $existing) {
+                if ($start < $existing['end'] && $existing['start'] < $end) {
+                    return "Two line items on {$dateKey} overlap in time — a person can't be in two functions at once. Adjust the times.";
+                }
+            }
+
+            $byDate[$dateKey][] = ['start' => $start, 'end' => $end];
+        }
+
+        return null;
+    }
+
+    private static function toMinutes(mixed $time): ?int
+    {
+        if (! is_string($time) || $time === '') {
+            return null;
+        }
+
+        $parts = explode(':', $time);
+
+        if (count($parts) < 2 || ! is_numeric($parts[0]) || ! is_numeric($parts[1])) {
+            return null;
+        }
+
+        return ((int) $parts[0] * 60) + (int) $parts[1];
+    }
+
     private static function workedHours(Get $get): string
     {
         $break = $get('break_minutes');
-
-        // Setup-before / set-down-after each add a fixed block of minutes (Training only).
-        $extra = self::isTraining($get('costed_to'))
-            ? (($get('setup_before') ? TimesheetEntry::SETUP_MINUTES : 0)
-                + ($get('set_down_after') ? TimesheetEntry::SETUP_MINUTES : 0))
-            : 0;
 
         $hours = TimesheetEntry::computeWorkedHours(
             $get('start_time'),
             $get('end_time'),
             is_numeric($break) ? (int) $break : null,
-            $extra,
         );
 
         return $hours === null ? '—' : self::formatHours($hours);
+    }
+
+    /**
+     * The selected staff member's region id (their home costing), resolved
+     * regardless of the viewer's own region scope.
+     */
+    private static function userRegionId(mixed $userId): ?int
+    {
+        if (! $userId) {
+            return null;
+        }
+
+        $regionId = User::withoutGlobalScope('belongsToRegion')
+            ->whereKey($userId)
+            ->value('region_id');
+
+        return $regionId !== null ? (int) $regionId : null;
     }
 
     private static function formatHours(float $hours): string

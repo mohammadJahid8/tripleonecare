@@ -50,6 +50,6 @@ class CoursePolicy
 
     private function canManage(User $user): bool
     {
-        return $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::NATIONAL_MANAGEMENT]);
+        return $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::MANAGEMENT]);
     }
 }

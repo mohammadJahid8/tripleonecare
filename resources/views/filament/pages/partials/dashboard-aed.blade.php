@@ -15,11 +15,51 @@
 </div>
 
 @php
+    $needingAudit = $this->getAedDevicesNeedingAudit();
     $upcoming = $this->getAedUpcomingAudits();
     $recent = $this->getAedRecentAudits();
 @endphp
 
 <div class="home-panels">
+    <section class="home-panel">
+        <header class="home-panel__head">
+            <div>
+                <p class="home-panel__eyebrow">Action needed</p>
+                <h2 class="home-panel__title">Devices needing audit</h2>
+            </div>
+            <a href="{{ $this->getAedDevicesNeedingAuditUrl() }}" class="home-panel__count" wire:navigate>{{ $needingAudit->count() }}</a>
+        </header>
+
+        @if ($needingAudit->isEmpty())
+            <div class="home-panel__empty"><p>No devices are overdue for audit.</p></div>
+        @else
+            <ul class="home-panel__list">
+                @foreach ($needingAudit as $device)
+                    <li>
+                        <a href="{{ $this->getAedDeviceUrl($device) }}" class="home-row" wire:navigate>
+                            <div class="home-row__main">
+                                <p class="home-row__title">
+                                    {{ trim(($device->manufacturer ?? '').' '.($device->model ?? '')) ?: ($device->serial ?? '—') }}
+                                </p>
+                                <p class="home-row__meta">
+                                    @if ($device->serial)
+                                        <span>SN {{ $device->serial }}</span>
+                                    @endif
+                                    @if ($device->customerLocation?->name)
+                                        <span>· {{ $device->customerLocation->name }}</span>
+                                    @endif
+                                </p>
+                            </div>
+                            <div class="home-row__side">
+                                <span class="home-row__date is-overdue">due</span>
+                            </div>
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+    </section>
+
     <section class="home-panel">
         <header class="home-panel__head">
             <div>

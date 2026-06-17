@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\KitAudits\Tables;
 
+use App\Filament\Support\AuditPdfDownload;
 use App\Models\KitAudit;
 use App\Models\KitType;
 use Filament\Actions\BulkActionGroup;
@@ -79,6 +80,14 @@ class KitAuditsTable
             ->recordActions([
                 ViewAction::make(),
                 EditAction::make(),
+                AuditPdfDownload::make(
+                    'pdf.fak.audit',
+                    fn (KitAudit $record): array => [
+                        'audit' => $record->loadMissing('items', 'auditor', 'kitInstance.kitType', 'kitInstance.customerLocation.contact', 'kitInstance.region'),
+                        'instance' => $record->kitInstance,
+                    ],
+                    fn (KitAudit $record): string => "fak-audit-{$record->id}.pdf",
+                ),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Timesheets\Pages;
 
 use App\Enums\TimesheetStatus;
 use App\Filament\Resources\Timesheets\TimesheetResource;
+use App\Support\TimesheetSubmissionMailer;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
@@ -54,6 +55,13 @@ class EditTimesheet extends EditRecord
         }
 
         return $data;
+    }
+
+    protected function afterSave(): void
+    {
+        if ($this->record->status === TimesheetStatus::Submitted) {
+            TimesheetSubmissionMailer::notifyManager($this->record);
+        }
     }
 
     protected function getRedirectUrl(): string

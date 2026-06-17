@@ -41,7 +41,7 @@ class ViewTicket extends ViewRecord
                 return $record->status->isOpen()
                     && $record->assignee_id !== auth()->id()
                     && $user instanceof User
-                    && $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::NATIONAL_MANAGEMENT]);
+                    && $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::MANAGEMENT]);
             })
             ->action(function (Ticket $record): void {
                 $record->update(['assignee_id' => auth()->id()]);
@@ -90,7 +90,7 @@ class ViewTicket extends ViewRecord
             ->visible(function (): bool {
                 $user = auth()->user();
 
-                return $user instanceof User && $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::NATIONAL_MANAGEMENT]);
+                return $user instanceof User && $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::MANAGEMENT]);
             })
             ->schema([
                 Select::make('status')

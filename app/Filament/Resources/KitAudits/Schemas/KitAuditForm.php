@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\KitAudits\Schemas;
 
+use App\Authorization\CanonicalRoles;
 use App\Models\Contact;
 use App\Models\CustomerLocation;
 use App\Models\KitInstance;
@@ -14,11 +15,13 @@ use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\TimePicker;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\HtmlString;
 
 class KitAuditForm
@@ -55,7 +58,7 @@ class KitAuditForm
                                         if (! is_array($item)) {
                                             continue;
                                         }
-                                        $name = $item['name'] ?? $item['item_name'] ?? null;
+                                        $name = $item['item'] ?? $item['name'] ?? $item['item_name'] ?? null;
                                         if (! is_string($name) || $name === '') {
                                             continue;
                                         }
@@ -63,7 +66,7 @@ class KitAuditForm
                                             'item_name' => $name,
                                             'required_qty' => (int) ($item['qty_required'] ?? $item['required_qty'] ?? $item['qty'] ?? 0),
                                             'qty_found' => null,
-                                            'action' => 'ok',
+                                            'warehouse_qty' => 0,
                                             'photo' => null,
                                         ];
                                     }
@@ -91,10 +94,10 @@ class KitAuditForm
                                 ->afterStateUpdated(fn (Set $set) => $set('kit_customer_location_id', null))
                                 ->createOptionForm([
                                     Grid::make(2)->schema([
-                                        TextInput::make('name')->required()->maxLength(150)->columnSpan(1),
-                                        TextInput::make('company')->maxLength(150)->columnSpan(1),
-                                        TextInput::make('email')->email()->maxLength(255)->columnSpan(1),
-                                        TextInput::make('phone')->tel()->maxLength(50)->columnSpan(1),
+                                        TextInput::make('name')->label('Company Name')->required()->maxLength(150)->columnSpan(1),
+                                        TextInput::make('company')->label('Trading name')->maxLength(150)->columnSpan(1),
+                                        TextInput::make('email')->label('Company Contact Email')->email()->maxLength(255)->columnSpan(1),
+                                        TextInput::make('phone')->label('Company Contact Number')->tel()->maxLength(50)->columnSpan(1),
                                     ]),
                                 ])
                                 ->createOptionUsing(function (array $data): int {
@@ -127,6 +130,29 @@ class KitAuditForm
                                 ->preload()
                                 ->required()
                                 ->live()
+                                ->createOptionForm([
+                                    Grid::make(2)->schema([
+                                        TextInput::make('name')->label('Site name')->required()->maxLength(150)->columnSpan(1),
+                                        TextInput::make('contact_person')->label('Company Contact Name')->maxLength(150)->columnSpan(1),
+                                        TextInput::make('address_line')->label('Company Address')->maxLength(255)->columnSpanFull(),
+                                        TextInput::make('city')->label('City')->maxLength(120)->columnSpan(1),
+                                        TextInput::make('postcode')->label('Postal / Zip Code')->maxLength(20)->columnSpan(1),
+                                        TextInput::make('contact_phone')->label('Company Contact Number')->tel()->maxLength(50)->columnSpan(1),
+                                        TextInput::make('contact_email')->label('Company Contact Email')->email()->maxLength(255)->columnSpan(1),
+                                    ]),
+                                ])
+                                ->createOptionUsing(function (array $data, Get $get): int {
+                                    return CustomerLocation::create([
+                                        'contact_id' => $get('kit_contact_id'),
+                                        'name' => $data['name'],
+                                        'contact_person' => $data['contact_person'] ?? null,
+                                        'address_line' => $data['address_line'] ?? null,
+                                        'city' => $data['city'] ?? null,
+                                        'postcode' => $data['postcode'] ?? null,
+                                        'contact_phone' => $data['contact_phone'] ?? null,
+                                        'contact_email' => $data['contact_email'] ?? null,
+                                    ])->id;
+                                })
                                 ->columnSpan(1),
                             Placeholder::make('kit_lookup_status')
                                 ->label('')
@@ -190,18 +216,44 @@ class KitAuditForm
                     ->schema([
                         Grid::make(2)->schema([
                             Select::make('auditor_user_id')
-                                ->label('Auditor')
+                                ->label("Auditor's full name")
                                 ->options(fn () => User::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id'))
                                 ->default(fn () => auth()->id())
+                                ->visible(fn (): bool => self::isSiteAdmin())
                                 ->searchable()
                                 ->required()
                                 ->columnSpan(1),
+                            Placeholder::make('auditor_display')
+                                ->label("Auditor's full name")
+                                ->content(fn (): string => auth()->user()?->name ?? '—')
+                                ->visible(fn (): bool => ! self::isSiteAdmin())
+                                ->columnSpan(1),
                             DatePicker::make('audit_date')
+                                ->label('Audit date')
                                 ->default(now())
                                 ->required()
+                                ->live(onBlur: true)
+                                ->afterStateUpdated(fn (Get $get, Set $set) => self::syncNextAuditDate($get, $set))
+                                ->columnSpan(1),
+                            Select::make('audit_frequency_months')
+                                ->label('Audit frequency')
+                                ->options([3 => '3 months', 4 => '4 months', 6 => '6 months', 12 => '12 months'])
+                                ->live()
+                                ->afterStateUpdated(fn (Get $get, Set $set) => self::syncNextAuditDate($get, $set))
                                 ->columnSpan(1),
                             DatePicker::make('next_audit_date')
-                                ->helperText('Leave blank to default to one year after audit date.')
+                                ->label('Next audit date')
+                                ->disabled()
+                                ->dehydrated()
+                                ->helperText('Auto-set from the audit date and frequency.')
+                                ->columnSpan(1),
+                            TimePicker::make('time_start')
+                                ->label('Time start')
+                                ->seconds(false)
+                                ->columnSpan(1),
+                            TimePicker::make('time_finish')
+                                ->label('Time finish')
+                                ->seconds(false)
                                 ->columnSpan(1),
                         ]),
                     ]),
@@ -212,28 +264,32 @@ class KitAuditForm
                             ->relationship()
                             ->schema([
                                 TextInput::make('item_name')
+                                    ->label('Item')
                                     ->required()
                                     ->maxLength(255)
-                                    ->columnSpan(2),
+                                    ->columnSpanFull(),
                                 TextInput::make('required_qty')
                                     ->label('Required')
+                                    ->helperText('Set by admin')
                                     ->numeric()
                                     ->minValue(0)
                                     ->required()
-                                    ->columnSpan(1),
+                                    ->disabled(fn (): bool => ! self::isSiteAdmin())
+                                    ->dehydrated()
+                                    ->columnSpan(2),
                                 TextInput::make('qty_found')
-                                    ->label('Found')
+                                    ->label('Order')
+                                    ->helperText('Qty to order')
                                     ->numeric()
                                     ->minValue(0)
-                                    ->columnSpan(1),
-                                Select::make('action')
-                                    ->options([
-                                        'ok' => 'OK',
-                                        'replaced_on_site' => 'Replaced on site',
-                                        'requires_warehouse_replacement' => 'Warehouse to Stock',
-                                    ])
-                                    ->default('ok')
-                                    ->required()
+                                    ->columnSpan(2),
+                                TextInput::make('warehouse_qty')
+                                    ->label('Warehouse')
+                                    ->helperText('To be sent by warehouse')
+                                    ->numeric()
+                                    ->minValue(0)
+                                    ->default(0)
+                                    ->live(onBlur: true)
                                     ->columnSpan(2),
                                 FileUpload::make('photo')
                                     ->image()
@@ -241,10 +297,10 @@ class KitAuditForm
                                     ->directory('kit-audit-items')
                                     ->visibility('public')
                                     ->maxSize(10240)
-                                    ->columnSpan(2),
+                                    ->columnSpanFull(),
                             ])
-                            ->columns(7)
-                            ->itemLabel(fn (array $state): ?string => $state['item_name'] ?? null)
+                            ->columns(6)
+                            ->itemLabel(fn (array $state): ?string => self::itemLabel($state))
                             ->collapsible()
                             ->defaultItems(0)
                             ->columnSpanFull(),
@@ -267,5 +323,43 @@ class KitAuditForm
                             ->columnSpanFull(),
                     ]),
             ]);
+    }
+
+    /**
+     * Only super admins / management may attribute an audit to another user or
+     * change the required (catalog) quantities; everyone else is read-only there.
+     */
+    private static function isSiteAdmin(): bool
+    {
+        $user = auth()->user();
+
+        return $user instanceof User
+            && $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::MANAGEMENT]);
+    }
+
+    private static function syncNextAuditDate(Get $get, Set $set): void
+    {
+        $date = $get('audit_date');
+        $months = (int) $get('audit_frequency_months');
+
+        if ($date && $months > 0) {
+            $set('next_audit_date', Carbon::parse($date)->addMonths($months)->toDateString());
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $state
+     */
+    private static function itemLabel(array $state): ?string
+    {
+        $name = $state['item_name'] ?? null;
+
+        if (! is_string($name) || $name === '') {
+            return null;
+        }
+
+        $warehouse = (int) ($state['warehouse_qty'] ?? 0);
+
+        return $warehouse > 0 ? "{$name}  ⚠ warehouse: {$warehouse}" : $name;
     }
 }

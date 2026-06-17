@@ -25,7 +25,9 @@
         'Segoe UI Symbol', 'Noto Color Emoji';
 
     --color-brand-yellow: #f9c81d;
-    --color-brand-navy: #2a2769;
+    /* True blue-navy: the raw brand #2a2769 reads "purple" on screen (violet hue),
+       so the UI navy is shifted toward true navy blue while keeping the brand depth. */
+    --color-brand-navy: #243f78;
     --color-brand-white: #ffffff;
     --color-brand-black: #000000;
     --color-brand-gray: #e8e7ef;
@@ -359,7 +361,9 @@
 
 /* Section Start */
 .fi-section {
-    @apply ring-0 dark:bg-[var(--ds-dark-bg-secondary-color)] dark:border dark:border-white/10;
+    /* Match the dashboard's home-panel surface so CRUD cards and dashboard cards read as one system. */
+    @apply ring-0 rounded-[1.25rem] border border-[#e5e7eb] shadow-[0_1px_2px_rgba(42,39,105,0.04)];
+    @apply dark:bg-[var(--ds-dark-bg-secondary-color)] dark:border dark:border-white/10 dark:shadow-none;
 }
 /* Section End */
 
@@ -1359,5 +1363,39 @@
 
 .dark .home-feed__meta {
     color: #9ca3af;
+}
+
+/* ============================================================
+   Modern polish layer — cohesive motion, depth & focus.
+   Appended last so it refines the base theme uniformly.
+   ============================================================ */
+
+/* Smooth, consistent motion across interactive surfaces */
+.fi-btn,
+.fi-icon-btn,
+.fi-ta-record,
+.fi-input,
+.fi-select-input,
+.fi-dropdown-list-item,
+.fi-sidebar-item-btn {
+    transition-property: color, background-color, border-color, box-shadow, transform;
+    transition-duration: 150ms;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Buttons: a gentle lift + soft brand-tinted shadow on hover (modern, tactile) */
+.fi-btn:not(.fi-disabled):not([disabled]):hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(42, 39, 105, 0.12);
+}
+
+/* Branded navy focus ring on form inputs */
+.fi-input-wrp:focus-within {
+    box-shadow: 0 0 0 3px rgba(42, 39, 105, 0.12);
+}
+
+/* Tables & cards: a touch more depth so they read as raised surfaces */
+.fi-ta-ctn {
+    box-shadow: 0 1px 2px rgba(42, 39, 105, 0.04);
 }
 

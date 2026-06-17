@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Timesheets\Pages;
 
 use App\Enums\TimesheetStatus;
 use App\Filament\Resources\Timesheets\TimesheetResource;
+use App\Support\TimesheetSubmissionMailer;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\CreateRecord;
 
@@ -46,6 +47,13 @@ class CreateTimesheet extends CreateRecord
         $data['submitted_at'] = $this->targetStatus === TimesheetStatus::Submitted->value ? now() : null;
 
         return $data;
+    }
+
+    protected function afterCreate(): void
+    {
+        if ($this->record->status === TimesheetStatus::Submitted) {
+            TimesheetSubmissionMailer::notifyManager($this->record);
+        }
     }
 
     protected function getRedirectUrl(): string

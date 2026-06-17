@@ -34,7 +34,7 @@ class IntegrationsSettingsTest extends TestCase
     public function test_non_super_admin_cannot_access(): void
     {
         $user = User::factory()->create();
-        $user->assignRole(CanonicalRoles::OFFICE_ADMIN);
+        $user->assignRole(CanonicalRoles::NSO_ADMIN);
         $this->actingAs($user);
 
         $this->assertFalse(IntegrationsSettings::canAccess());

@@ -72,10 +72,10 @@ class CrmContactTest extends TestCase
     public function test_sales_user_only_sees_owned_contacts(): void
     {
         $sales = User::factory()->create();
-        $sales->assignRole(CanonicalRoles::OFFICE_ADMIN);
+        $sales->assignRole(CanonicalRoles::NSO_ADMIN);
 
         $other = User::factory()->create();
-        $other->assignRole(CanonicalRoles::OFFICE_ADMIN);
+        $other->assignRole(CanonicalRoles::NSO_ADMIN);
 
         $mine = Contact::factory()->count(2)->create(['owner_id' => $sales->id]);
         $theirs = Contact::factory()->count(3)->create(['owner_id' => $other->id]);

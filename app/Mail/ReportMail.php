@@ -31,8 +31,10 @@ class ReportMail extends Mailable
 
     public function content(): Content
     {
+        // Rendered as markdown so the `<x-mail::message>` components resolve their
+        // `mail::` namespace (plain `view:` leaves "No hint path defined for [mail]").
         return new Content(
-            view: $this->mailView,
+            markdown: $this->mailView,
             with: $this->data,
         );
     }

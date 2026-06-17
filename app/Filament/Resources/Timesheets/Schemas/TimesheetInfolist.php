@@ -39,8 +39,6 @@ class TimesheetInfolist
                                     TextEntry::make('start_time')->label('Start')->placeholder('—'),
                                     TextEntry::make('end_time')->label('End')->placeholder('—'),
                                     TextEntry::make('break_minutes')->label('Break time (mins)')->placeholder('—'),
-                                    TextEntry::make('setup_before')->label('Setup before')->formatStateUsing(fn ($state): string => $state ? '+30 min' : '—'),
-                                    TextEntry::make('set_down_after')->label('Set-down after')->formatStateUsing(fn ($state): string => $state ? '+30 min' : '—'),
                                     TextEntry::make('worked_hours')->label('Worked hours')->placeholder('—'),
                                     TextEntry::make('course_hours')->label('Course time')->placeholder('—'),
                                     TextEntry::make('comments')->placeholder('—')->columnSpanFull(),

@@ -103,7 +103,7 @@ class CrmKanbanWidgetsTest extends TestCase
     public function test_my_deals_widget_only_shows_current_user_records(): void
     {
         $sales = User::factory()->create();
-        $sales->assignRole(CanonicalRoles::OFFICE_ADMIN);
+        $sales->assignRole(CanonicalRoles::NSO_ADMIN);
 
         $contact = Contact::factory()->create();
 

@@ -124,7 +124,7 @@ class CrmPipelineTest extends TestCase
     public function test_sales_role_cannot_create_pipelines(): void
     {
         $sales = User::factory()->create();
-        $sales->assignRole(CanonicalRoles::OFFICE_ADMIN);
+        $sales->assignRole(CanonicalRoles::NSO_ADMIN);
         $this->actingAs($sales);
 
         $this->assertFalse($sales->can('create', Pipeline::class));

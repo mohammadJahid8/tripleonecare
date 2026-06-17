@@ -29,7 +29,7 @@ class ReimbursementBulkForm
                                 modifyQueryUsing: fn ($query) => $query->where('is_active', true),
                             )
                             ->default(fn () => auth()->id())
-                            ->disabled(fn (): bool => ! auth()->user()?->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::NATIONAL_MANAGEMENT]))
+                            ->disabled(fn (): bool => ! auth()->user()?->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::MANAGEMENT]))
                             ->dehydrated()
                             ->required()
                             ->searchable()

@@ -13,12 +13,12 @@ return new class extends Migration
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         $map = [
-            'GM' => CanonicalRoles::NATIONAL_MANAGEMENT,
-            'Management' => CanonicalRoles::NATIONAL_MANAGEMENT,
-            'TL-Ops' => CanonicalRoles::REGIONAL_MANAGEMENT,
-            'NSO' => CanonicalRoles::OFFICE_ADMIN,
-            'Sales' => CanonicalRoles::OFFICE_ADMIN,
-            'NTM' => CanonicalRoles::OFFICE_ADMIN,
+            'GM' => CanonicalRoles::MANAGEMENT,
+            'Management' => CanonicalRoles::MANAGEMENT,
+            'TL-Ops' => CanonicalRoles::MANAGEMENT,
+            'NSO' => CanonicalRoles::NSO_ADMIN,
+            'Sales' => CanonicalRoles::NSO_ADMIN,
+            'NTM' => CanonicalRoles::NSO_ADMIN,
             'Instructors' => CanonicalRoles::TRAINER,
             'Super Admin' => CanonicalRoles::SUPER_ADMIN,
         ];

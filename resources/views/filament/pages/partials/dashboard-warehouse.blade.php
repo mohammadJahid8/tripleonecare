@@ -17,6 +17,7 @@
 @php
     $fakQueue = $this->getWarehouseFakQueue();
     $aedExpiring = $this->getWarehouseAedExpiring();
+    $aedToBill = $this->getWarehouseBillingQueue();
 @endphp
 
 <div class="home-panels">
@@ -48,8 +49,8 @@
                                 </p>
                             </div>
                             <div class="home-row__side">
-                                <span class="home-row__value">{{ $item->required_qty }}</span>
-                                <span class="home-row__date is-muted">required</span>
+                                <span class="home-row__value">{{ $item->warehouse_qty }}</span>
+                                <span class="home-row__date is-muted">to order</span>
                             </div>
                         </div>
                     </li>
@@ -100,6 +101,46 @@
                                 <span class="home-row__date {{ $dateClass }}">
                                     {{ $consumable->expiry_date?->format('d M') ?? '—' }}
                                 </span>
+                            </div>
+                        </div>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+    </section>
+
+    <section class="home-panel">
+        <header class="home-panel__head">
+            <div>
+                <p class="home-panel__eyebrow">To bill</p>
+                <h2 class="home-panel__title">AEDs tested</h2>
+            </div>
+            <span class="home-panel__count">{{ $aedToBill->count() }}</span>
+        </header>
+
+        @if ($aedToBill->isEmpty())
+            <div class="home-panel__empty"><p>No AED tests awaiting billing.</p></div>
+        @else
+            <ul class="home-panel__list">
+                @foreach ($aedToBill as $audit)
+                    <li>
+                        <div class="home-row">
+                            <div class="home-row__main">
+                                <p class="home-row__title">
+                                    {{ $audit->device?->customerLocation?->name ?? 'Unknown location' }}
+                                </p>
+                                <p class="home-row__meta">
+                                    @if ($audit->device?->serial)
+                                        <span>SN {{ $audit->device->serial }}</span>
+                                    @endif
+                                    @if ($audit->auditor?->name)
+                                        <span>· by {{ $audit->auditor->name }}</span>
+                                    @endif
+                                </p>
+                            </div>
+                            <div class="home-row__side">
+                                <span class="home-row__date">{{ $audit->audit_date?->format('d M') ?? '—' }}</span>
+                                <span class="home-row__date is-muted">tested</span>
                             </div>
                         </div>
                     </li>

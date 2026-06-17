@@ -69,7 +69,7 @@ CSV);
     public function test_flags_user_without_instructors_role(): void
     {
         $user = User::factory()->create(['email' => 'sales@example.com']);
-        $user->assignRole(CanonicalRoles::OFFICE_ADMIN);
+        $user->assignRole(CanonicalRoles::NSO_ADMIN);
 
         Region::factory()->create(['name' => 'Gauteng']);
 

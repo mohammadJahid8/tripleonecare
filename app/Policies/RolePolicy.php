@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
-use Illuminate\Foundation\Auth\User as AuthUser;
+use App\Authorization\CanonicalRoles;
 use App\Models\Role;
 use Illuminate\Auth\Access\HandlesAuthorization;
+use Illuminate\Foundation\Auth\User as AuthUser;
 
 class RolePolicy
 {
     use HandlesAuthorization;
-    
+
     public function viewAny(AuthUser $authUser): bool
     {
         return $authUser->can('ViewAny:Role');
@@ -34,7 +35,9 @@ class RolePolicy
 
     public function delete(AuthUser $authUser, Role $role): bool
     {
-        return $authUser->can('Delete:Role');
+        // Canonical roles are protected from deletion (mirrors the Role model guard).
+        return $authUser->can('Delete:Role')
+            && ! in_array($role->name, CanonicalRoles::all(), true);
     }
 
     public function deleteAny(AuthUser $authUser): bool
@@ -49,7 +52,8 @@ class RolePolicy
 
     public function forceDelete(AuthUser $authUser, Role $role): bool
     {
-        return $authUser->can('ForceDelete:Role');
+        return $authUser->can('ForceDelete:Role')
+            && ! in_array($role->name, CanonicalRoles::all(), true);
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool
@@ -71,5 +75,4 @@ class RolePolicy
     {
         return $authUser->can('Reorder:Role');
     }
-
 }

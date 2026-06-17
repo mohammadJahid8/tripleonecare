@@ -41,7 +41,7 @@ class TicketWorkflowTest extends TestCase
     public function test_assignee_reply_on_open_flips_status_to_in_progress(): void
     {
         $assignee = User::factory()->create();
-        $assignee->assignRole(CanonicalRoles::REGIONAL_MANAGEMENT);
+        $assignee->assignRole(CanonicalRoles::MANAGEMENT);
 
         $ticket = Ticket::factory()->create([
             'category_id' => $this->category->id,
@@ -140,7 +140,7 @@ class TicketWorkflowTest extends TestCase
     public function test_internal_replies_hidden_from_non_managers(): void
     {
         $employee = User::factory()->create();
-        $employee->assignRole(CanonicalRoles::OFFICE_ADMIN);
+        $employee->assignRole(CanonicalRoles::NSO_ADMIN);
 
         $ticket = Ticket::factory()->create([
             'category_id' => $this->category->id,

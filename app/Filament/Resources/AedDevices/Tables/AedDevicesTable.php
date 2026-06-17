@@ -17,6 +17,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use pxlrbt\FilamentExcel\Actions\ExportAction;
 use pxlrbt\FilamentExcel\Exports\ExcelExport;
 
@@ -68,6 +69,32 @@ class AedDevicesTable
                     ->label('Location')
                     ->options(fn () => CustomerLocation::query()->orderBy('name')->pluck('name', 'id'))
                     ->searchable(),
+                SelectFilter::make('audit_status')
+                    ->label('Audit status')
+                    ->options([
+                        'overdue' => 'Audit overdue',
+                        'due_30' => 'Due within 30 days',
+                        'never' => 'Never audited',
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        $today = now()->toDateString();
+                        $latestAudit = 'audit_date = (SELECT MAX(a2.audit_date) FROM aed_audits a2 WHERE a2.aed_device_id = aed_audits.aed_device_id AND a2.deleted_at IS NULL)';
+
+                        return match ($data['value'] ?? null) {
+                            'never' => $query->whereDoesntHave('aedAudits'),
+                            'overdue' => $query->where(function (Builder $q) use ($today, $latestAudit): void {
+                                $q->whereDoesntHave('aedAudits')
+                                    ->orWhereHas('aedAudits', fn (Builder $a) => $a
+                                        ->whereRaw($latestAudit)
+                                        ->whereDate('next_audit_date', '<', $today));
+                            }),
+                            'due_30' => $query->whereHas('aedAudits', fn (Builder $a) => $a
+                                ->whereRaw($latestAudit)
+                                ->whereDate('next_audit_date', '>=', $today)
+                                ->whereDate('next_audit_date', '<=', now()->addDays(30)->toDateString())),
+                            default => $query,
+                        };
+                    }),
                 TrashedFilter::make(),
             ])
             ->recordActions([

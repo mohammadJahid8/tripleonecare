@@ -45,7 +45,7 @@ class CrmActivityPolicy
             return false;
         }
 
-        if ($authUser instanceof User && $authUser->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::NATIONAL_MANAGEMENT])) {
+        if ($authUser instanceof User && $authUser->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::MANAGEMENT])) {
             return true;
         }
 

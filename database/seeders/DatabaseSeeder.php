@@ -16,8 +16,11 @@ class DatabaseSeeder extends Seeder
         $this->call(RolesAndPermissionsSeeder::class);
 
         $this->call([
-            ShieldSeeder::class,
+            // FormsPermissionSeeder must run BEFORE ShieldSeeder: Shield grants
+            // super_admin every permission that exists, so all Forms/CRM/ticket
+            // permissions need to be created first.
             FormsPermissionSeeder::class,
+            ShieldSeeder::class,
             DepartmentSeeder::class,
             RegionSeeder::class,
             DefaultPipelineSeeder::class,

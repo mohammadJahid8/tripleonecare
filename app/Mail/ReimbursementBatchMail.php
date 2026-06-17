@@ -30,8 +30,9 @@ class ReimbursementBatchMail extends Mailable
 
     public function content(): Content
     {
+        // Markdown so the `<x-mail::message>` components resolve their `mail::` namespace.
         return new Content(
-            view: 'mail.accounts.reimbursement-batch',
+            markdown: 'mail.accounts.reimbursement-batch',
             with: $this->data,
         );
     }

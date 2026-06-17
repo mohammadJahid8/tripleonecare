@@ -10,6 +10,7 @@ use App\Enums\TimesheetStatus;
 use App\Filament\Pages\Warehouse\AedConsumablesQueue;
 use App\Filament\Pages\Warehouse\FakReplacementsQueue;
 use App\Filament\Resources\AedAudits\AedAuditResource;
+use App\Filament\Resources\AedDevices\AedDeviceResource;
 use App\Filament\Resources\Allowances\AllowanceResource;
 use App\Filament\Resources\Contacts\ContactResource;
 use App\Filament\Resources\Deals\DealResource;
@@ -283,9 +284,9 @@ class HomeDashboard extends Dashboard
 
         if ($user->hasAnyRole([
             CanonicalRoles::SUPER_ADMIN,
-            CanonicalRoles::NATIONAL_MANAGEMENT,
-            CanonicalRoles::REGIONAL_MANAGEMENT,
-            CanonicalRoles::OFFICE_ADMIN,
+            CanonicalRoles::MANAGEMENT,
+            CanonicalRoles::MANAGEMENT,
+            CanonicalRoles::NSO_ADMIN,
         ])) {
             return true;
         }
@@ -496,8 +497,8 @@ class HomeDashboard extends Dashboard
         $user = Auth::user();
 
         if ($user instanceof User
-            && $user->hasRole(CanonicalRoles::OFFICE_ADMIN)
-            && ! $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::NATIONAL_MANAGEMENT])
+            && $user->hasRole(CanonicalRoles::NSO_ADMIN)
+            && ! $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::MANAGEMENT])
         ) {
             $query->where('owner_id', $user->id);
         }
@@ -560,6 +561,50 @@ class HomeDashboard extends Dashboard
     {
         try {
             return AedAuditResource::getUrl('edit', ['record' => $audit]);
+        } catch (\Throwable) {
+            return '#';
+        }
+    }
+
+    /**
+     * Devices that are overdue for audit or have never been audited — the ones
+     * behind the "Devices overdue" tile, so they can actually be seen + reached.
+     *
+     * @return Collection<int, AedDevice>
+     */
+    public function getAedDevicesNeedingAudit(): Collection
+    {
+        $today = now()->toDateString();
+
+        return AedDevice::query()
+            ->with('customerLocation:id,name')
+            ->where(function (Builder $query) use ($today): void {
+                $query->whereDoesntHave('aedAudits')
+                    ->orWhereHas('aedAudits', function (Builder $auditQuery) use ($today): void {
+                        $auditQuery->whereRaw(
+                            'audit_date = (SELECT MAX(a2.audit_date) FROM aed_audits a2 WHERE a2.aed_device_id = aed_audits.aed_device_id AND a2.deleted_at IS NULL)'
+                        )
+                            ->whereDate('next_audit_date', '<', $today);
+                    });
+            })
+            ->orderBy('serial')
+            ->limit(8)
+            ->get();
+    }
+
+    public function getAedDeviceUrl(AedDevice $device): string
+    {
+        try {
+            return AedDeviceResource::getUrl('view', ['record' => $device]);
+        } catch (\Throwable) {
+            return '#';
+        }
+    }
+
+    public function getAedDevicesNeedingAuditUrl(): string
+    {
+        try {
+            return AedDeviceResource::getUrl('index', ['tableFilters' => ['audit_status' => ['value' => 'overdue']]]);
         } catch (\Throwable) {
             return '#';
         }
@@ -639,13 +684,28 @@ class HomeDashboard extends Dashboard
             ->whereNotNull('expiry_date')
             ->whereDate('expiry_date', '<', now()->toDateString())
             ->count();
+        $aedToBill = AedAudit::query()->pendingBilling()->count();
 
         return [
             ['label' => 'Pending FAK items', 'value' => $pendingFak, 'sub' => $pendingFak > 0 ? 'awaiting dispatch' : 'queue clear', 'icon' => Heroicon::OutlinedTruck],
             ['label' => 'Pads expiring', 'value' => $padsExpiring, 'sub' => 'within 30 days', 'icon' => Heroicon::OutlinedBoltSlash],
             ['label' => 'Batteries expiring', 'value' => $batteriesExpiring, 'sub' => 'within 30 days', 'icon' => Heroicon::OutlinedBattery50],
             ['label' => 'AED pads expired', 'value' => $padsExpired, 'sub' => $padsExpired > 0 ? 'urgent — replace now' : 'all current', 'icon' => Heroicon::OutlinedExclamationTriangle],
+            ['label' => 'AEDs to bill', 'value' => $aedToBill, 'sub' => $aedToBill > 0 ? 'tested — awaiting billing' : 'all billed', 'icon' => Heroicon::OutlinedBanknotes],
         ];
+    }
+
+    /**
+     * @return Collection<int, AedAudit>
+     */
+    public function getWarehouseBillingQueue(): Collection
+    {
+        return AedAudit::query()
+            ->pendingBilling()
+            ->with(['device:id,serial,customer_location_id', 'device.customerLocation:id,name', 'auditor:id,name'])
+            ->orderByDesc('audit_date')
+            ->limit(8)
+            ->get();
     }
 
     /**

@@ -2,11 +2,14 @@
 
 namespace App\Filament\Resources\AedAudits\Pages;
 
+use App\Authorization\CanonicalRoles;
 use App\Filament\Resources\AedAudits\AedAuditResource;
 use App\Models\AedAudit;
 use App\Models\AedDevice;
 use App\Models\CustomerLocation;
-use App\Services\PdfReportService;
+use App\Support\AedAuditPhotos;
+use App\Support\AedAuditReport;
+use App\Support\AedConsumableSync;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 
@@ -24,6 +27,18 @@ class CreateAedAudit extends CreateRecord
      */
     protected function mutateFormDataBeforeCreate(array $data): array
     {
+        $data = AedAuditPhotos::persist($data);
+
+        // Audit Completed by / Technician = the logged-in user. Only admins may
+        // attribute the audit to someone else (the fields are disabled for others;
+        // enforce it server-side too).
+        $isSiteAdmin = auth()->user()?->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::MANAGEMENT]) ?? false;
+
+        if (! $isSiteAdmin) {
+            $data['auditor_user_id'] = auth()->id();
+            $data['completed_by_user_id'] = auth()->id();
+        }
+
         $serial = $data['device_serial'] ?? null;
         $locationId = $data['device_customer_location_id'] ?? null;
 
@@ -60,13 +75,31 @@ class CreateAedAudit extends CreateRecord
     }
 
     /**
-     * Notify warehouse of every newly-submitted audit with PDF attachment.
-     * Edits do NOT re-send (operators may edit to fix typos — one notification per audit).
+     * Feed battery/pads into the warehouse consumables queue, then notify warehouse
+     * of the newly-submitted audit with a PDF attachment. Edits do NOT re-send the
+     * email (operators may edit to fix typos — one notification per audit).
      */
     protected function afterCreate(): void
     {
         /** @var AedAudit $audit */
         $audit = $this->record;
+
+        // Feed battery/pads into the warehouse replacement queue first — this only
+        // needs aed_device_id, so it runs even if the device relation is hidden by
+        // the region scope for the current user.
+        AedConsumableSync::fromAudit($audit);
+        $needsReplacement = AedConsumableSync::dueForReplacement($audit);
+
+        if ($needsReplacement !== []) {
+            $labels = implode(', ', array_map(fn (array $c): string => $c['label'], $needsReplacement));
+
+            Notification::make()
+                ->title('Replacement items queued for the warehouse')
+                ->body("Expired or expiring within 30 days: {$labels}. Added to the AED replacement queue.")
+                ->warning()
+                ->send();
+        }
+
         $device = $audit->device;
 
         if ($device === null) {
@@ -74,18 +107,13 @@ class CreateAedAudit extends CreateRecord
         }
 
         try {
-            $pdf = app(PdfReportService::class)->render(
-                view: 'pdf.aed.audit',
-                data: ['audit' => $audit, 'device' => $device],
-            );
-
             report_mail(
                 'warehouse',
                 subject: "AED audit submitted — {$device->serial}",
                 view: 'mail.aed.audit-submitted',
-                data: ['audit' => $audit, 'device' => $device],
-                pdfBytes: $pdf,
-                pdfFilename: "aed-audit-{$audit->id}.pdf",
+                data: ['audit' => $audit, 'device' => $device, 'needsReplacement' => $needsReplacement],
+                pdfBytes: AedAuditReport::bytes($audit),
+                pdfFilename: AedAuditReport::filename($audit),
             );
         } catch (\Throwable $e) {
             Notification::make()

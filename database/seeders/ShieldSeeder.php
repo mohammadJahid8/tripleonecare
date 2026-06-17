@@ -40,6 +40,14 @@ class ShieldSeeder extends Seeder
 
         $superAdmin->givePermissionTo($permissions);
 
+        // Super admin must hold EVERY permission in the system, including those
+        // registered by other seeders (Forms, CRM, tickets, schedule, etc.).
+        // define_via_gate is false, so there is no gate bypass — the role only
+        // sees what it is explicitly granted. Grant whatever exists right now so
+        // no resource is ever hidden from a super admin. (Run this seeder LAST,
+        // after every other permission-creating seeder.)
+        $superAdmin->givePermissionTo($permissionModel::all());
+
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         $this->command?->info('Shield Seeding Completed.');
@@ -63,6 +71,7 @@ class ShieldSeeder extends Seeder
             'ViewAny:KitAudit', 'View:KitAudit', 'Create:KitAudit', 'Update:KitAudit', 'Delete:KitAudit', 'DeleteAny:KitAudit', 'Restore:KitAudit', 'ForceDelete:KitAudit', 'ForceDeleteAny:KitAudit', 'RestoreAny:KitAudit', 'Replicate:KitAudit', 'Reorder:KitAudit',
             'ViewAny:KitAuditItem', 'View:KitAuditItem', 'Create:KitAuditItem', 'Update:KitAuditItem', 'Delete:KitAuditItem', 'DeleteAny:KitAuditItem',
             'ViewAny:Task', 'View:Task', 'Create:Task', 'Update:Task', 'Delete:Task', 'DeleteAny:Task', 'Restore:Task', 'ForceDelete:Task', 'ForceDeleteAny:Task', 'RestoreAny:Task', 'Replicate:Task', 'Reorder:Task',
+            'ViewAny:Timesheet', 'View:Timesheet', 'Create:Timesheet', 'Update:Timesheet', 'Delete:Timesheet', 'DeleteAny:Timesheet', 'Restore:Timesheet', 'ForceDelete:Timesheet', 'ForceDeleteAny:Timesheet', 'RestoreAny:Timesheet', 'Replicate:Timesheet', 'Reorder:Timesheet',
             'ViewAny:Audit', 'View:Audit', 'Create:Audit', 'Update:Audit', 'Delete:Audit', 'DeleteAny:Audit', 'Restore:Audit', 'ForceDelete:Audit', 'ForceDeleteAny:Audit', 'RestoreAny:Audit', 'Replicate:Audit', 'Reorder:Audit',
             'ViewAny:Schedule', 'View:Schedule', 'Create:Schedule', 'Update:Schedule', 'Delete:Schedule', 'DeleteAny:Schedule', 'Restore:Schedule', 'ForceDelete:Schedule', 'ForceDeleteAny:Schedule', 'RestoreAny:Schedule', 'Replicate:Schedule', 'Reorder:Schedule',
             'ViewAny:Pipeline', 'View:Pipeline', 'Create:Pipeline', 'Update:Pipeline', 'Delete:Pipeline', 'DeleteAny:Pipeline', 'Restore:Pipeline', 'ForceDelete:Pipeline', 'ForceDeleteAny:Pipeline', 'RestoreAny:Pipeline', 'Replicate:Pipeline', 'Reorder:Pipeline',
@@ -77,10 +86,12 @@ class ShieldSeeder extends Seeder
             'View:MyProfilePage', 'View:SettingsCluster',
             'View:GeneralSettings', 'View:AppearanceSettings', 'View:IntegrationsSettings',
             'View:AedDashboard', 'View:FakDashboard', 'View:FakReplacementsQueue',
-            'View:MainMultiWidget', 'View:DashboardTab', 'View:AedDashboardTab', 'View:FakDashboardTab',
+            'View:MainMultiWidget', 'View:DashboardTab', 'View:AedDashboardTab', 'View:FakDashboardTab', 'View:WarehouseDashboardTab',
             'View:MyTasksWidget', 'View:MyDealsWidget', 'View:RecentActivitiesWidget', 'View:DealsPipelineWidget',
             'View:AedStatsWidget', 'View:AedManufacturerChartWidget', 'View:AedUpcomingTestsWidget', 'View:AedRecentTestsWidget',
             'View:FakStatsWidget', 'View:FakKitTypeChartWidget', 'View:FakUpcomingAuditsWidget', 'View:FakRecentAuditsWidget',
+            'View:WarehouseStatsWidget',
+            'View:SalesDashboard', 'View:TrainingDashboard', 'View:WarehouseDashboard', 'View:AedConsumablesQueue', 'View:AedTestedQueue',
         ];
     }
 }

@@ -41,9 +41,9 @@ class DeleteAuthorizationTest extends TestCase
     public function test_role_without_delete_permission_does_not_see_delete_action(): void
     {
         $sales = User::factory()->create();
-        $sales->assignRole(CanonicalRoles::OFFICE_ADMIN);
+        $sales->assignRole(CanonicalRoles::NSO_ADMIN);
 
-        $salesRole = Role::query()->where('name', CanonicalRoles::OFFICE_ADMIN)->firstOrFail();
+        $salesRole = Role::query()->where('name', CanonicalRoles::NSO_ADMIN)->firstOrFail();
         $viewAny = Permission::query()->where('name', 'ViewAny:Department')->firstOrFail();
         $view = Permission::query()->where('name', 'View:Department')->firstOrFail();
         $salesRole->givePermissionTo([$viewAny, $view]);
@@ -59,9 +59,9 @@ class DeleteAuthorizationTest extends TestCase
     public function test_role_with_delete_permission_sees_delete_action(): void
     {
         $manager = User::factory()->create();
-        $manager->assignRole(CanonicalRoles::NATIONAL_MANAGEMENT);
+        $manager->assignRole(CanonicalRoles::MANAGEMENT);
 
-        $managementRole = Role::query()->where('name', CanonicalRoles::NATIONAL_MANAGEMENT)->firstOrFail();
+        $managementRole = Role::query()->where('name', CanonicalRoles::MANAGEMENT)->firstOrFail();
         $managementRole->givePermissionTo([
             Permission::query()->where('name', 'ViewAny:Department')->firstOrFail(),
             Permission::query()->where('name', 'View:Department')->firstOrFail(),

@@ -33,7 +33,7 @@ class ListTickets extends ListRecords
         ];
 
         $user = auth()->user();
-        if ($user instanceof User && $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::NATIONAL_MANAGEMENT])) {
+        if ($user instanceof User && $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::MANAGEMENT])) {
             $tabs['all'] = Tab::make('All');
         }
 

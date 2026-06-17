@@ -23,6 +23,9 @@ class KitAudit extends Model implements AuditableContract
         'auditor_user_id',
         'audit_date',
         'next_audit_date',
+        'audit_frequency_months',
+        'time_start',
+        'time_finish',
         'notes',
         'photos',
     ];
@@ -32,6 +35,7 @@ class KitAudit extends Model implements AuditableContract
         return [
             'audit_date' => 'date',
             'next_audit_date' => 'date',
+            'audit_frequency_months' => 'integer',
             'photos' => 'array',
         ];
     }
@@ -39,10 +43,6 @@ class KitAudit extends Model implements AuditableContract
     protected static function booted(): void
     {
         static::saving(function (self $audit): void {
-            if ($audit->next_audit_date !== null) {
-                return;
-            }
-
             if ($audit->audit_date === null) {
                 return;
             }
@@ -51,7 +51,17 @@ class KitAudit extends Model implements AuditableContract
                 ? $audit->audit_date
                 : Carbon::parse($audit->audit_date);
 
-            $audit->next_audit_date = $auditDate->copy()->addYear();
+            // The selected audit frequency drives the next audit date (e.g. a
+            // 13 Jun + 3 months = 13 Sep). Falls back to one year when not set.
+            if ($audit->audit_frequency_months) {
+                $audit->next_audit_date = $auditDate->copy()->addMonths((int) $audit->audit_frequency_months);
+
+                return;
+            }
+
+            if ($audit->next_audit_date === null) {
+                $audit->next_audit_date = $auditDate->copy()->addYear();
+            }
         });
     }
 

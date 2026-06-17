@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Users\Schemas;
 
+use App\Authorization\CanonicalRoles;
 use App\Enums\EmploymentContractType;
 use App\Enums\OnboardingStatus;
 use App\Enums\UserType;
@@ -102,6 +103,7 @@ class UserForm
                             ->label('Roles')
                             ->multiple()
                             ->relationship('roles', 'name')
+                            ->getOptionLabelFromRecordUsing(fn ($record): string => CanonicalRoles::label($record->name))
                             ->preload()
                             ->columnSpanFull(),
                         Select::make('onboarding_status')

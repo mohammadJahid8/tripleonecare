@@ -7,6 +7,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Policies\RolePolicy;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Database\Seeders\ShieldSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use RuntimeException;
 use Tests\TestCase;
@@ -18,7 +19,7 @@ class RoleHardeningTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed(RolesAndPermissionsSeeder::class);
+        $this->seed([RolesAndPermissionsSeeder::class, ShieldSeeder::class]);
     }
 
     public function test_canonical_role_cannot_be_renamed(): void
@@ -33,7 +34,7 @@ class RoleHardeningTest extends TestCase
 
     public function test_canonical_role_cannot_be_deleted(): void
     {
-        $role = Role::where('name', CanonicalRoles::REGIONAL_MANAGEMENT)->firstOrFail();
+        $role = Role::where('name', CanonicalRoles::MANAGEMENT)->firstOrFail();
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Cannot delete canonical role');
@@ -67,7 +68,7 @@ class RoleHardeningTest extends TestCase
         $admin = User::factory()->create();
         $admin->assignRole(CanonicalRoles::SUPER_ADMIN);
 
-        $role = Role::where('name', CanonicalRoles::OFFICE_ADMIN)->firstOrFail();
+        $role = Role::where('name', CanonicalRoles::NSO_ADMIN)->firstOrFail();
         $policy = new RolePolicy;
 
         $this->assertFalse($policy->delete($admin, $role));

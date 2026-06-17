@@ -76,7 +76,12 @@ class FakReplacementsQueue extends Page implements HasTable
                     ->label('Required')
                     ->alignCenter(),
                 TextColumn::make('qty_found')
-                    ->label('Found')
+                    ->label('Order')
+                    ->alignCenter(),
+                TextColumn::make('warehouse_qty')
+                    ->label('To order')
+                    ->badge()
+                    ->color('warning')
                     ->alignCenter(),
             ])
             ->filters([
