@@ -7,6 +7,7 @@ use App\Enums\EmploymentContractType;
 use App\Enums\OnboardingStatus;
 use App\Enums\UserType;
 use App\Models\CandidateHr;
+use App\Models\Course;
 use App\Models\Qualification;
 use App\Providers\Filament\AdminPanelProvider;
 use Filament\Forms\Components\DatePicker;
@@ -203,6 +204,20 @@ class UserForm
                                             ->addActionLabel('Add qualification'),
                                     ]),
                             ])
+                            ->columnSpanFull(),
+                    ]),
+
+                Section::make('Teaching authorisation')
+                    ->description('Course levels this employee is authorised to teach.')
+                    ->schema([
+                        Select::make('authorisedCourses')
+                            ->label('Authorised to teach')
+                            ->relationship('authorisedCourses', 'name', modifyQueryUsing: fn ($query) => $query->where('is_active', true)->orderBy('name'))
+                            ->getOptionLabelFromRecordUsing(fn (Course $record): string => $record->level ? "{$record->name} ({$record->level})" : $record->name)
+                            ->multiple()
+                            ->preload()
+                            ->searchable()
+                            ->helperText('Pick the courses (and levels) this employee may deliver.')
                             ->columnSpanFull(),
                     ]),
             ]);

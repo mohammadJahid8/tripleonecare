@@ -23,7 +23,7 @@ class FirstAidAuditResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentCheck;
 
-    protected static string|UnitEnum|null $navigationGroup = 'HR';
+    protected static string|UnitEnum|null $navigationGroup = 'Employee Services';
 
     protected static ?int $navigationSort = 5;
 

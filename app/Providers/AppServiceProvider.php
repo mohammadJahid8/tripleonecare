@@ -65,16 +65,19 @@ class AppServiceProvider extends ServiceProvider
                 ->modalHeading('Switch portal')
                 ->modalWidth('sm')
                 ->slideOver()
+                // Panel ids are historical: "hr" is the staff portal (served at
+                // /candidate, shown as "Candidate"); "candidate" is the candidate
+                // self-service onboarding portal (served at /onboarding).
                 ->labels([
                     'admin' => 'Admin',
-                    'hr' => 'HR',
-                    'candidate' => 'Candidate',
+                    'hr' => 'Candidate',
+                    'candidate' => 'Onboarding',
                     'student' => 'Student',
                 ])
                 ->icons([
                     'admin' => 'heroicon-o-squares-2x2',
-                    'hr' => 'heroicon-o-user-group',
-                    'candidate' => 'heroicon-o-user-plus',
+                    'hr' => 'heroicon-o-user-plus',
+                    'candidate' => 'heroicon-o-clipboard-document-check',
                     'student' => 'heroicon-o-academic-cap',
                 ])
                 ->iconSize(24);

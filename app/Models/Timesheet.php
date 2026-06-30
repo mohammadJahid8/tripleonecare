@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Authorization\CanonicalRoles;
+use App\Enums\PayGroup;
 use App\Enums\TimesheetStatus;
 use Database\Factories\TimesheetFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -20,6 +21,8 @@ class Timesheet extends Model implements AuditableContract
 
     protected $fillable = [
         'user_id',
+        'pay_group',
+        'employee_code',
         'status',
         'submitted_at',
         'reviewed_by',
@@ -31,6 +34,7 @@ class Timesheet extends Model implements AuditableContract
     {
         return [
             'status' => TimesheetStatus::class,
+            'pay_group' => PayGroup::class,
             'submitted_at' => 'datetime',
             'reviewed_at' => 'datetime',
         ];

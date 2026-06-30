@@ -28,6 +28,7 @@ use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Navigation\MenuItem;
+use Filament\Navigation\NavigationItem;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Enums\Width;
@@ -81,9 +82,16 @@ class AdminPanelProvider extends PanelProvider
                 'Sales',
                 'Onsite Services',
                 'Training',
-                'HR',
+                'Employee Services',
                 'Warehouse',
                 'Support',
+            ])
+            ->navigationItems([
+                // Placeholder link — destination to be set later.
+                NavigationItem::make('CPD - Platform')
+                    ->group('Employee Services')
+                    ->icon(Heroicon::OutlinedAcademicCap)
+                    ->url('#'),
             ])
             ->pages([
                 HomeDashboard::class,

@@ -1,0 +1,38 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Adds an optional level label to courses and a many-to-many "authorised to
+     * teach" link between users (employees/trainers) and the courses/levels they
+     * may deliver.
+     */
+    public function up(): void
+    {
+        Schema::table('courses', function (Blueprint $table): void {
+            $table->string('level')->nullable()->after('name');
+        });
+
+        Schema::create('course_user', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('course_id')->constrained()->cascadeOnDelete();
+            $table->timestamps();
+
+            $table->unique(['user_id', 'course_id']);
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('course_user');
+
+        Schema::table('courses', function (Blueprint $table): void {
+            $table->dropColumn('level');
+        });
+    }
+};

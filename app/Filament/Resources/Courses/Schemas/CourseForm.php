@@ -20,7 +20,12 @@ class CourseForm
                         TextInput::make('name')
                             ->required()
                             ->maxLength(255)
-                            ->columnSpanFull(),
+                            ->columnSpan(1),
+                        TextInput::make('level')
+                            ->label('Level')
+                            ->helperText('e.g. "Level 1", "Level 2". Shown when authorising trainers.')
+                            ->maxLength(255)
+                            ->columnSpan(1),
                         TextInput::make('standard_hours')
                             ->label('Course time (hours)')
                             ->helperText('Standard length of the course. Auto-fills the Course Time on timesheet lines.')

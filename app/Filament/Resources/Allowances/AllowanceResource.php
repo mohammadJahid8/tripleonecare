@@ -25,7 +25,7 @@ class AllowanceResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCurrencyDollar;
 
-    protected static string|UnitEnum|null $navigationGroup = 'HR';
+    protected static string|UnitEnum|null $navigationGroup = 'Employee Services';
 
     protected static ?int $navigationSort = 2;
 

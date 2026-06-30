@@ -23,7 +23,7 @@ class VehicleChecksheetResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentList;
 
-    protected static string|UnitEnum|null $navigationGroup = 'HR';
+    protected static string|UnitEnum|null $navigationGroup = 'Employee Services';
 
     protected static ?int $navigationSort = 3;
 

@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Timesheet;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 class TimesheetCsv
@@ -12,17 +13,19 @@ class TimesheetCsv
      * @var list<string>
      */
     public const HEADERS = [
-        'Date',
-        'Costed To',
-        'Course Completed',
+        'PayGroup',
         'Home Costing',
         'First Name',
         'Surname',
-        'Start Time',
-        'End Time',
-        'Break time',
+        'Employee Code',
+        'StartTime',
+        'EndTime',
+        'Break Hours',
         'Worked Hours',
-        'Comments',
+        'Costed To',
+        'Approver',
+        'Employee Comments',
+        'Approver Comments',
     ];
 
     /**
@@ -37,25 +40,53 @@ class TimesheetCsv
 
         foreach ($timesheets as $timesheet) {
             $name = StaffName::parts($timesheet->user);
+            $approver = $timesheet->reviewer?->name;
 
             foreach ($timesheet->entries as $entry) {
                 $rows[] = [
-                    $entry->work_date?->format('Y-m-d'),
-                    $entry->costed_to?->getLabel(),
-                    $entry->course?->name,
+                    $timesheet->pay_group?->getLabel(),
                     $entry->region?->name,
                     $name['first'],
                     $name['surname'],
-                    $entry->start_time,
-                    $entry->end_time,
-                    $entry->break_minutes !== null ? (string) $entry->break_minutes : null,
+                    $timesheet->employee_code,
+                    self::dateTime($entry->work_date, $entry->start_time),
+                    self::dateTime($entry->work_date, $entry->end_time),
+                    self::breakHours($entry->break_minutes),
                     $entry->worked_hours !== null ? (string) $entry->worked_hours : null,
+                    $entry->costed_to?->getLabel(),
+                    $approver,
                     $entry->comments,
+                    $timesheet->review_comment,
                 ];
             }
         }
 
         return $rows;
+    }
+
+    /**
+     * Combine a work date and an "H:i" time into payroll's date-time format,
+     * e.g. "06/04/2026 9:00:00 AM" (DD/MM/YYYY).
+     */
+    private static function dateTime(?Carbon $date, ?string $time): ?string
+    {
+        if ($date === null || $time === null || $time === '') {
+            return null;
+        }
+
+        return Carbon::parse($date->format('Y-m-d').' '.$time)->format('d/m/Y g:i:s A');
+    }
+
+    /**
+     * Break time expressed in hours (e.g. 15 min → "0.25", 30 min → "0.5").
+     */
+    private static function breakHours(?int $minutes): ?string
+    {
+        if ($minutes === null) {
+            return null;
+        }
+
+        return rtrim(rtrim(number_format($minutes / 60, 2), '0'), '.');
     }
 
     /**
@@ -89,7 +120,7 @@ class TimesheetCsv
     public static function load($query): Collection
     {
         return $query
-            ->with(['user.staffProfile', 'entries.course', 'entries.region'])
+            ->with(['user.staffProfile', 'reviewer', 'entries.course', 'entries.region'])
             ->orderBy('user_id')
             ->get();
     }

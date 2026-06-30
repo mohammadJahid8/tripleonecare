@@ -35,9 +35,13 @@ class HrPanelProvider extends PanelProvider
                     'url' => HrSettingsCluster::getUrl(panel: 'hr'),
                 ])->render(),
             )
+            // NOTE: this panel (id "hr") is the staff-facing recruitment / onboarding
+            // / employees portal. It is served at /candidate and shown as "Candidate"
+            // in the portal switcher. The id is kept as "hr" to avoid breaking existing
+            // routes/access rules; the candidate self-service portal lives at /onboarding.
             ->id('hr')
-            ->path('hr')
-            ->brandName('Triple One Care — HR')
+            ->path('candidate')
+            ->brandName('Triple One Care — Candidate')
             ->maxContentWidth(Width::Full)
             ->sidebarCollapsibleOnDesktop()
             ->discoverResources(in: app_path('Filament/Hr/Resources'), for: 'App\\Filament\\Hr\\Resources')
@@ -45,9 +49,10 @@ class HrPanelProvider extends PanelProvider
             ->discoverWidgets(in: app_path('Filament/Hr/Widgets'), for: 'App\\Filament\\Hr\\Widgets')
             ->discoverClusters(in: app_path('Filament/Hr/Clusters'), for: 'App\\Filament\\Hr\\Clusters')
             ->navigationGroups([
+                'Bolt',
                 'Recruitment',
                 'Onboarding',
-                'Forms',
+                'Company',
             ])
             ->pages([
                 Dashboard::class,
@@ -55,7 +60,7 @@ class HrPanelProvider extends PanelProvider
             ->plugins([
                 SpatieTranslatablePlugin::make()->defaultLocales(['en']),
                 BoltPlugin::make()
-                    ->navigationGroupLabel('Forms'),
+                    ->navigationGroupLabel('Bolt'),
             ])
             ->middleware([
                 EncryptCookies::class,

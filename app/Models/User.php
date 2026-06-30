@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -49,7 +50,17 @@ class User extends Authenticatable implements AuditableContract, FilamentUser, H
 
         return match ($panel->getId()) {
             'admin' => $this->hasAnyRole(CanonicalRoles::all()),
-            'hr' => $this->hasAnyRole(CanonicalRoles::all()),
+            // The candidate/Employee-Services staff portal (served at /candidate).
+            // super_admin/management/quality_assurance manage it; nso_admin views
+            // employees read-only; trainers see only their own onboarding.
+            // ('quality_assurance' is an ad-hoc Shield role, not a canonical one.)
+            'hr' => $this->hasAnyRole([
+                CanonicalRoles::SUPER_ADMIN,
+                CanonicalRoles::MANAGEMENT,
+                CanonicalRoles::NSO_ADMIN,
+                CanonicalRoles::TRAINER,
+                'quality_assurance',
+            ]),
             'student' => $this->user_type === UserType::Student
                 || $this->hasRole(CanonicalRoles::SUPER_ADMIN),
             'candidate' => $this->user_type === UserType::Candidate
@@ -101,6 +112,14 @@ class User extends Authenticatable implements AuditableContract, FilamentUser, H
     public function staffProfile(): HasOne
     {
         return $this->hasOne(StaffProfile::class);
+    }
+
+    /**
+     * Courses (and their levels) this employee is authorised to teach.
+     */
+    public function authorisedCourses(): BelongsToMany
+    {
+        return $this->belongsToMany(Course::class, 'course_user')->withTimestamps();
     }
 
     /**

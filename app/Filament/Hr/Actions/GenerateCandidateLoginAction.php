@@ -32,7 +32,7 @@ class GenerateCandidateLoginAction extends Action
                 : 'Generate candidate login')
             ->modalDescription(fn (CandidateHr $record): string => $this->candidateUser($record)
                 ? "This will reset the password for {$record->name}. They'll receive a password-reset email at {$record->email}."
-                : "This will create a /candidate portal login for {$record->name} at {$record->email}.")
+                : "This will create an /onboarding portal login for {$record->name} at {$record->email}.")
             ->modalSubmitActionLabel('Generate')
             ->requiresConfirmation()
             ->action(function (CandidateHr $record): void {

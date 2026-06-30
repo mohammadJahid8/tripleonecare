@@ -385,6 +385,47 @@ class TimesheetTest extends TestCase
         $this->assertSame(2, substr_count($csv, 'Smith'));
     }
 
+    public function test_csv_export_matches_payroll_format(): void
+    {
+        $user = User::factory()->create(['name' => 'Jane Smith']);
+        $reviewer = User::factory()->create(['name' => 'Boss Person']);
+
+        $timesheet = Timesheet::factory()->create([
+            'user_id' => $user->id,
+            'pay_group' => 'fortnightly',
+            'employee_code' => 'EMP-123',
+            'reviewed_by' => $reviewer->id,
+            'review_comment' => 'Approved note',
+        ]);
+
+        TimesheetEntry::factory()->create([
+            'timesheet_id' => $timesheet->id,
+            'work_date' => '2026-04-06',
+            'costed_to' => CostedTo::Training->value,
+            'start_time' => '09:00',
+            'end_time' => '09:30',
+            'break_minutes' => 30,
+            'comments' => 'My note',
+        ]);
+
+        $csv = TimesheetCsv::generate(TimesheetCsv::load(Timesheet::query()->whereKey($timesheet->id)));
+
+        // New payroll headers.
+        foreach (['PayGroup', 'Employee Code', 'StartTime', 'EndTime', 'Break Hours', 'Approver', 'Employee Comments', 'Approver Comments'] as $header) {
+            $this->assertStringContainsString($header, $csv);
+        }
+
+        // Date + time format, break in hours, payroll + approver fields.
+        $this->assertStringContainsString('06/04/2026 9:00:00 AM', $csv);
+        $this->assertStringContainsString('06/04/2026 9:30:00 AM', $csv);
+        $this->assertStringContainsString('Fortnightly', $csv);
+        $this->assertStringContainsString('EMP-123', $csv);
+        $this->assertStringContainsString('0.5', $csv);
+        $this->assertStringContainsString('Boss Person', $csv);
+        $this->assertStringContainsString('My note', $csv);
+        $this->assertStringContainsString('Approved note', $csv);
+    }
+
     public function test_site_admin_can_email_csv(): void
     {
         Mail::fake();

@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Timesheets\Schemas;
 
 use App\Authorization\CanonicalRoles;
 use App\Enums\CostedTo;
+use App\Enums\PayGroup;
 use App\Models\Course;
 use App\Models\Region;
 use App\Models\TimesheetEntry;
@@ -15,6 +16,7 @@ use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
@@ -61,6 +63,22 @@ class TimesheetForm
                             Placeholder::make('surname')
                                 ->label('Surname')
                                 ->content(fn (Get $get): string => self::namePart($get('user_id'), 'surname')),
+                        ]),
+                    ]),
+
+                Section::make('Payroll')
+                    ->description('Set by accounts / management / admin for the payroll export. Not shown when creating a timesheet.')
+                    ->visible(fn (string $operation): bool => $operation === 'edit' && self::canSetPayroll())
+                    ->schema([
+                        Grid::make(2)->schema([
+                            Select::make('pay_group')
+                                ->label('Pay group')
+                                ->options(PayGroup::class)
+                                ->columnSpan(1),
+                            TextInput::make('employee_code')
+                                ->label('Employee code')
+                                ->maxLength(50)
+                                ->columnSpan(1),
                         ]),
                     ]),
 
@@ -119,12 +137,10 @@ class TimesheetForm
                                         ->visible(fn (Get $get): bool => self::tracksTime($get('costed_to')))
                                         ->columnSpan(1),
                                     Select::make('break_minutes')
-                                        ->label('Break time')
+                                        ->label('Break hours')
                                         ->options([
-                                            15 => '15 mins',
-                                            30 => '30 mins',
-                                            45 => '45 mins',
-                                            60 => '60 mins',
+                                            15 => '0.25',
+                                            30 => '0.5',
                                         ])
                                         ->visible(fn (Get $get): bool => self::isBreakEligible($get('costed_to')))
                                         ->columnSpan(1),
@@ -158,6 +174,22 @@ class TimesheetForm
 
         return $user instanceof User
             && $user->hasAnyRole([CanonicalRoles::SUPER_ADMIN, CanonicalRoles::MANAGEMENT]);
+    }
+
+    /**
+     * Pay group + employee code are payroll fields set by admin / management /
+     * accounts and hidden from employees.
+     */
+    private static function canSetPayroll(): bool
+    {
+        $user = auth()->user();
+
+        return $user instanceof User
+            && $user->hasAnyRole([
+                CanonicalRoles::SUPER_ADMIN,
+                CanonicalRoles::MANAGEMENT,
+                CanonicalRoles::NSO_ACCOUNTS,
+            ]);
     }
 
     private static function namePart(mixed $userId, string $key): string
